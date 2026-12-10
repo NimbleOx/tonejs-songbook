@@ -32,7 +32,7 @@ Click a section name to cue its first bar. **Stop** returns there, which is hand
 
 ## Writing a song
 
-Add a `.js` file to [src/songs](src/songs/). The player reads the files in name order. Give yours a number and a distinct name, such as `54-missing-beat.js`. Each file exports `info` for the player and `createSong()` for the music.
+Add a `.js` file to [src/songs](src/songs/). The player reads the files in name order. Give yours a number and a distinct name, such as `64-missing-beat.js`. Each file exports `info` for the player and `createSong()` for the music.
 
 This bass line plays on beats one, two and four. Copy it into a song file and it will appear in the library.
 
@@ -345,7 +345,7 @@ Things to know about Magenta:
 
 ## Track list
 
-Each title opens its score. Times are for the song’s original tempo. In the player, the **made by** filter groups tracks by author. Tracks 01–32 are by Claude Opus 5.5 at extra effort (`opus-5-5-extra`). Tracks 33–47 carry the `astra-6-2-high` tag, 48–52 the `qwen-4-35b` tag and 53 the `opus-5-5` tag.
+Each title opens its score. Times are for the song’s original tempo. In the player, the **made by** filter groups tracks by author. Tracks 01–32 are by Claude Opus 5.5 at extra effort (`opus-5-5-extra`). Tracks 33–47 carry the `astra-6-2-high` tag, 48–52 the `qwen-4-35b` tag and 53 the `opus-5-5` tag. Tracks 54–63 are by Claude Fable 5.2 at extra effort (`fable-5-2-extra`).
 
 | No. | Song | Style and key | BPM | Time | Tags |
 | --- | --- | --- | ---: | ---: | --- |
@@ -402,3 +402,13 @@ Each title opens its score. Times are for the song’s original tempo. In the pl
 | 51 | [Chrome Coast](src/songs/51-chrome-coast.js) | Synthwave, D minor | 100 | 4:09 | night, uplifting, retro, dance |
 | 52 | [Aurora](src/songs/52-aurora.js) | Cinematic, B♭ major | 88 | 4:21 | epic, cinematic, uplifting |
 | 53 | [Für Elise](src/songs/53-fur-elise.js) | Classical piano (Beethoven, WoO 59), A minor | 84 | 3:05 | melancholy, acoustic, cinematic |
+| 54 | [Obsidian Tide](src/songs/54-obsidian-tide.js) | Melodic techno, F♯ minor | 124 | 5:09 | dark, epic, dance, hypnotic |
+| 55 | [Keys to the City](src/songs/55-keys-to-the-city.js) | Piano house, A♭ major | 125 | 4:36 | uplifting, dance, groovy |
+| 56 | [Glacier Heart](src/songs/56-glacier-heart.js) | Melodic dubstep, E minor to G major | 150 | 4:28 | epic, melancholy, bass-heavy, half-time |
+| 57 | [Jacaranda Avenue](src/songs/57-jacaranda-avenue.js) | Amapiano, G minor | 113 | 4:48 | night, bass-heavy, global, groovy |
+| 58 | [Kestrel Dive](src/songs/58-kestrel-dive.js) | Orchestral drum & bass, D minor rising to E minor | 174 | 4:30 | epic, cinematic, bass-heavy, dance |
+| 59 | [Plaza Medianoche](src/songs/59-plaza-medianoche.js) | Latin tech house, B minor | 126 | 4:34 | playful, global, dance, groovy |
+| 60 | [Marble Lions](src/songs/60-marble-lions.js) | Brass trap, C minor | 142 | 4:03 | dark, cinematic, bass-heavy, half-time |
+| 61 | [Halogen Summer](src/songs/61-halogen-summer.js) | Melodic breaks, C♯ minor to E major | 132 | 4:43 | dreamy, uplifting, bass-heavy, dance |
+| 62 | [Mirage Engine](src/songs/62-mirage-engine.js) | Psytrance, E Phrygian dominant | 142 | 5:10 | dark, global, dance, hypnotic |
+| 63 | [Papaya Riot](src/songs/63-papaya-riot.js) | Moombahton, B♭ minor | 104 | 4:09 | playful, bass-heavy, global, dance |
