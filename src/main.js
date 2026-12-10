@@ -418,19 +418,22 @@ async function buildSong() {
 }
 
 // Fade out, throw away everything that is still ringing, and build a fresh copy.
+// The fade starts on the audio clock as it is now (Tone.immediate(): Tone.now()
+// runs 0.1 s ahead), and the old song is only thrown away once the fade has
+// finished, so it's never cut off while it can still be heard.
+const FADE = 0.03;
 function rebuild() {
   const gain = audio.fader.gain;
-  gain.cancelScheduledValues(Tone.now());
-  gain.rampTo(0, 0.03);
+  gain.rampTo(0, FADE, Tone.immediate());
   return new Promise((resolve) =>
     setTimeout(
       () =>
         buildSong().finally(() => {
           gain.cancelScheduledValues(Tone.now());
-          gain.setValueAtTime(1, Tone.now());
+          gain.setValueAtTime(1, Tone.now()); // back up before the new song's first note
           resolve();
         }),
-      50,
+      FADE * 1000 + 30,
     ),
   );
 }
