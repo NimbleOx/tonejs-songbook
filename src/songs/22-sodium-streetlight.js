@@ -30,6 +30,9 @@
 //                   under the organ
 //   120  Outro      the beat thins out and the filters close; a last Gm9 rings out
 //
+//  The snare, claps, rimshots, hats and crash are recordings (see
+//  src/lib/samples.js); the kick, bass, organ and voices are synthesized.
+//
 //  Like Gravity Well, one conductor function runs on every 16th note
 //  (at the bottom) and works everything out from (bar, step, section),
 //  so you can jump to any section and it plays right. The drums go
@@ -47,6 +50,7 @@ import {
   sectionAt,
   steps,
 } from "../lib/music.js";
+import { kit, loadSamples } from "../lib/samples.js";
 
 export const info = {
   title: "Sodium Streetlight",
@@ -413,6 +417,13 @@ const chordAt = (bar) => {
   return harmonyAt(section, section.bar);
 };
 
+// The recordings the song plays; the player loads them before it starts.
+export const load = () => Promise.all(["drums", "hand-percussion"].map(loadSamples));
+
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+// ghost is set against the snare.
+const VOLUME = { snare: -10.5, ghost: 0, claps: -16, rim: -14, hats: -27, crash: -26 };
+
 export function createSong() {
   const { add, dispose } = collector();
 
@@ -480,81 +491,31 @@ export function createSong() {
     }).connect(drumBus),
   );
 
-  // Snare: a noise crack plus a short pitched body
-  const snareNoise = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.15, sustain: 0, release: 0.03 },
-      volume: -19.5,
-    }),
-  );
+  // Snare and ghost notes, a little room on the snare
   const snareTone = add(new Tone.Filter({ type: "lowpass", frequency: 7000, rolloff: -12 }));
-  snareNoise.chain(add(new Tone.Filter(280, "highpass")), snareTone, drumBus);
+  const snares = add(kit("drums", { volume: VOLUME.snare, levels: { ghost: VOLUME.ghost } }));
+  snares.chain(snareTone, drumBus);
   snareTone.connect(send(0.16));
-  const snareBody = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.02,
-      octaves: 2,
-      envelope: { attack: 0.001, decay: 0.12, sustain: 0, release: 0.03 },
-      volume: -21.5,
-    }).connect(drumBus),
-  );
 
-  // Clap: a band of noise opened three times in quick succession, then a
-  // short tail. The noise runs all the time; only the gain moves.
-  const clapNoise = add(new Tone.Noise({ type: "white", volume: -3 }));
-  const clapEnv = add(new Tone.Gain(0));
-  clapNoise.chain(
-    add(new Tone.Filter({ type: "bandpass", frequency: 1250, Q: 0.9 })),
-    add(new Tone.Filter(500, "highpass")),
-    clapEnv,
-    drumBus,
-  );
-  clapEnv.connect(send(0.28));
-  clapNoise.start();
+  // Claps: a few hands together, with more room than the snare
+  const claps = add(kit("hand-percussion", { volume: VOLUME.claps }));
+  const clapTone = add(new Tone.Filter(300, "highpass"));
+  claps.chain(clapTone, drumBus);
+  clapTone.connect(send(0.28));
+  const clap = (time, velocity) => claps.play("claps", time, velocity);
 
-  function clap(time, velocity) {
-    const g = clapEnv.gain;
-    const peak = 0.55 * velocity; // kept low: the clap sets the peaks, not the loudness
-    g.cancelAndHoldAtTime(time);
-    [0, 0.011, 0.022].forEach((offset, i) => {
-      g.linearRampToValueAtTime(peak * (i === 2 ? 1 : 0.7), time + offset + 0.0012);
-      g.exponentialRampToValueAtTime(peak * 0.12, time + offset + 0.009);
-    });
-    g.exponentialRampToValueAtTime(0.001, time + 0.2);
-    g.linearRampToValueAtTime(0, time + 0.22);
-  }
-
-  // Rimshot: a tiny, very fast pitch drop ("tok"), with a little echo
-  const rimSynth = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.007,
-      octaves: 2.2,
-      envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 },
-      volume: -18.5,
-    }),
-  );
+  // Rimshot, a touch to the right with a little echo
+  const rims = add(kit("drums", { volume: VOLUME.rim }));
   const rimPan = add(new Tone.Panner(0.2));
-  rimSynth.chain(
-    add(new Tone.Filter(350, "highpass")),
-    add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -12 })),
-    rimPan,
-    percBus,
-  );
+  rims.chain(add(new Tone.Filter(350, "highpass")), rimPan, percBus);
   rimPan.connect(echo(0.12));
 
-  // Hats: filtered noise; the same synth plays closed and open hats, so
-  // a closed hat chokes an open one, like a real hi-hat
-  const hatSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.03, sustain: 0, release: 0.02 },
-      volume: -27.5,
-    }),
-  );
-  hatSynth.chain(
-    add(new Tone.Filter(7500, "highpass")),
-    add(new Tone.Filter({ type: "lowpass", frequency: 11000, rolloff: -12 })),
+  // Hats: one kit plays closed and open hats, so a closed hat chokes an
+  // open one, as on a real hi-hat
+  const hats = add(kit("drums", { volume: VOLUME.hats }));
+  hats.chain(
+    add(new Tone.Filter(400, "highpass")),
+    add(new Tone.Filter({ type: "lowpass", frequency: 9000, rolloff: -12 })),
     add(new Tone.Panner(-0.15)),
     percBus,
   );
@@ -572,20 +533,16 @@ export function createSong() {
       duck(bassBus.gain, t, 0.6, 0.13);
     },
     snare(t, v, kind, pitch) {
-      snareNoise.envelope.decay = kind === "ghost" ? 0.06 : kind === "roll" ? 0.1 : 0.15;
-      snareNoise.triggerAttackRelease("16n", t, v);
-      if (kind !== "ghost") snareBody.triggerAttackRelease(transpose("G3", pitch), "16n", t, v);
+      snares.play(kind === "ghost" ? "ghost" : "snare", t, v, { rate: 2 ** (pitch / 12) });
     },
     clap(t, v) {
       clap(t, v);
     },
     rim(t, v) {
-      rimSynth.triggerAttackRelease("D5", "32n", t, v);
+      rims.play("rim", t, v);
     },
     hat(t, v, kind) {
-      const open = kind === "open";
-      hatSynth.envelope.decay = open ? 0.22 : 0.03;
-      hatSynth.triggerAttackRelease(open ? "8n" : "32n", t, v);
+      hats.play(kind === "open" ? "hatOpen" : "hat", t, v);
     },
   };
 
@@ -944,17 +901,11 @@ export function createSong() {
     whooshNoise.triggerAttackRelease(length, time, velocity);
   }
 
-  const crashNoise = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 1.6, sustain: 0, release: 0.2 },
-      volume: -27,
-    }),
-  );
+  const crashes = add(kit("drums", { volume: VOLUME.crash }));
   const crashTone = add(new Tone.Filter({ type: "lowpass", frequency: 7500, rolloff: -12 }));
-  crashNoise.chain(add(new Tone.Filter(3200, "highpass")), crashTone, out);
+  crashes.chain(add(new Tone.Filter(400, "highpass")), crashTone, out);
   crashTone.connect(send(0.35));
-  const crash = (time, velocity = 1) => crashNoise.triggerAttackRelease("1m", time, velocity);
+  const crash = (time, velocity = 1) => crashes.play("crash", time, velocity);
 
   // A 4-bar build (k = 0–3): kick on the beat, a snare roll that speeds
   // up and rises, hats, a long whoosh. Returns true on the silent last

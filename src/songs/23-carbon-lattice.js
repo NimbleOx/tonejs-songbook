@@ -29,6 +29,10 @@
 //                    the main riff back under the bells, a last climax
 //   184  Outro       the groove sinks, pad and bells return, F minor rings out
 //
+//  The snare, ghost notes, toms, hats and crash are recordings (see
+//  src/lib/samples.js); the kick, boom, basses and everything else are
+//  synthesized.
+//
 //  Like Gravity Well, one conductor function runs on every 16th note
 //  (at the bottom) and works everything out from (bar, step, section),
 //  so you can jump to any section and it plays right. Slow changes are
@@ -36,6 +40,7 @@
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { automation, collector, everyStep, hit, lineAt, sectionAt, steps } from "../lib/music.js";
+import { kit, loadSamples } from "../lib/samples.js";
 
 export const info = {
   title: "Carbon Lattice",
@@ -570,6 +575,13 @@ function fillFor(section, bar) {
   return name ? FILLS[name] : null;
 }
 
+// The recordings the song plays; the player loads them before it starts.
+export const load = () => loadSamples("drums");
+
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+// toms are set against the snare.
+const VOLUME = { snare: -5.5, toms: 0, ghost: -31.5, hats: -26, crash: -27 };
+
 export function createSong() {
   const { add, dispose } = collector();
 
@@ -620,7 +632,7 @@ export function createSong() {
     return (time) => (time > last + 0.001 ? ((last = time), true) : false);
   };
 
-  // ── Drums: a separate synth for every part ──────────────────
+  // ── Drums: a synthesized kick, the rest recorded ────────────
   const kickSynth = add(
     new Tone.MembraneSynth({
       pitchDecay: 0.028,
@@ -630,61 +642,24 @@ export function createSong() {
     }).connect(drumBus),
   );
 
-  // Snare: a short pitched body plus a noise crack (with a bump at 2.2 kHz)
-  const snareBody = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.012,
-      octaves: 2.2,
-      envelope: { attack: 0.001, decay: 0.11, sustain: 0, release: 0.04 },
-      volume: -15,
-    }).connect(drumBus),
-  );
-  const snareNoise = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.14, sustain: 0, release: 0.04 },
-      volume: -15,
-    }),
-  );
-  const snareTone = add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -24 }));
-  snareNoise.chain(
-    add(new Tone.Filter(450, "highpass")),
-    add(new Tone.Filter({ type: "peaking", frequency: 2200, Q: 1, gain: 4 })),
-    snareTone,
-    drumBus,
-  );
+  // Snare and toms, with a bump at 2.2 kHz for crack
+  const snares = add(kit("drums", { volume: VOLUME.snare, levels: { tom: VOLUME.toms, tomLow: VOLUME.toms } }));
+  const snareTone = add(new Tone.Filter({ type: "lowpass", frequency: 6000, rolloff: -12 }));
+  snares.chain(add(new Tone.Filter({ type: "peaking", frequency: 2200, Q: 1, gain: 3 })), snareTone, drumBus);
   snareTone.connect(toReverb(0.12));
 
-  // Ghost snares: their own short, papery noise
-  const ghostSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.03 },
-      volume: -23,
-    }),
-  );
-  ghostSynth.chain(add(new Tone.Filter({ type: "bandpass", frequency: 1900, Q: 0.8 })), drumBus);
+  // Ghost snares: their own kit, so they never cut a snare short
+  const ghosts = add(kit("drums", { volume: VOLUME.ghost }));
+  ghosts.chain(add(new Tone.Filter(400, "highpass")), drumBus);
 
-  // Hats: very short noise, high-passed, kept quiet
-  const hatSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.03, sustain: 0, release: 0.03 },
-      volume: -29,
-    }),
-  );
-  hatSynth.chain(add(new Tone.Filter(8000, "highpass")), drumBus);
+  // Hats, under a lowpass so the top end stays smooth
+  const hats = add(kit("drums", { volume: VOLUME.hats }));
+  hats.chain(add(new Tone.Filter(400, "highpass")), add(new Tone.Filter({ type: "lowpass", frequency: 9000, rolloff: -12 })), drumBus);
 
   // Crash: outside the drum filter, so it stays bright at section changes
-  const crashSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 1.6, sustain: 0, release: 0.1 },
-      volume: -30,
-    }),
-  );
-  const crashTone = add(new Tone.Filter(8000, "lowpass"));
-  crashSynth.chain(add(new Tone.Filter(3000, "highpass")), crashTone, out);
+  const crashes = add(kit("drums", { volume: VOLUME.crash }));
+  const crashTone = add(new Tone.Filter({ type: "lowpass", frequency: 8000, rolloff: -12 }));
+  crashes.chain(add(new Tone.Filter(400, "highpass")), crashTone, out);
   crashTone.connect(toReverb(0.4));
 
   // Boom: the low hit on the first beat of a drop
@@ -705,28 +680,27 @@ export function createSong() {
     duck(subDuck, time, 0.08, 0.17);
     duck(midDuck, time, 0.38, 0.11);
   }
+  // `pitch` tunes the snare (G3 is as recorded), for rolls that rise
   function snare(time, velocity = 1, pitch = "G3") {
     if (!snareGate(time)) return;
-    snareNoise.triggerAttackRelease(0.14, time, velocity);
-    snareBody.triggerAttackRelease(pitch, 0.1, time, velocity);
+    snares.play("snare", time, velocity, { rate: 2 ** ((Tone.Frequency(pitch).toMidi() - 55) / 12) });
     if (velocity > 0.6) {
       duck(midDuck, time, 0.6, 0.08);
       duck(subDuck, time, 0.6, 0.1);
     }
   }
-  // Toms are the snare's body, tuned down, with only a little noise
+  // Toms walk down 1.5 semitones a hit: the rack tom, then the floor tom
   function tom(time, velocity, i) {
     if (!snareGate(time)) return;
-    snareNoise.triggerAttackRelease(0.08, time, velocity * 0.35);
-    snareBody.triggerAttackRelease(up("C4", -i * 1.5), 0.16, time, velocity);
+    const semitones = -i * 1.5;
+    const low = semitones < -5;
+    snares.play(low ? "tomLow" : "tom", time, velocity, { rate: 2 ** ((semitones + (low ? 7 : 0)) / 12) });
   }
-  const ghost = (time, velocity) => ghostGate(time) && ghostSynth.triggerAttackRelease(0.05, time, velocity);
+  const ghost = (time, velocity) => ghostGate(time) && ghosts.play("ghost", time, velocity);
   function hat(time, velocity, open = false) {
-    if (!hatGate(time)) return;
-    hatSynth.envelope.decay = open ? 0.15 : 0.03;
-    hatSynth.triggerAttackRelease(open ? 0.12 : 0.025, time, velocity);
+    if (hatGate(time)) hats.play(open ? "hatOpen" : "hat", time, velocity);
   }
-  const crash = (time, velocity = 1) => crashGate(time) && crashSynth.triggerAttackRelease(1.6, time, velocity);
+  const crash = (time, velocity = 1) => crashGate(time) && crashes.play("crash", time, velocity);
   function impact(time, amount = 1) {
     if (boomGate(time)) boom.triggerAttackRelease("F1", 1, time, amount);
     crash(time, amount);
