@@ -1,4 +1,4 @@
-import { createArrangement } from "../lib/arranged-song.js";
+import { createArrangement, loadArrangement } from "../lib/arranged-song.js";
 
 // Cinematic in Bb major. Soft piano and swelling strings carry a soaring
 // melody from a quiet dawn into a radiant, full-bodied climax, then let the
@@ -69,4 +69,5 @@ export const score = {
     },
   },
 };
+export const load = () => loadArrangement(score);
 export const createSong = () => createArrangement(info, score);

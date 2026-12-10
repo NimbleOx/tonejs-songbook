@@ -1,4 +1,4 @@
-import { createArrangement } from "../lib/arranged-song.js";
+import { createArrangement, loadArrangement } from "../lib/arranged-song.js";
 
 // Warm neo-soul in Eb major. Rolled ninth chords, a soulful reed melody and a
 // laid-back swung groove glow like late-afternoon light; the middle lifts into
@@ -72,4 +72,5 @@ export const score = {
     air: { bass: "r---------------", comp: "x...............", chordLength: 13 },
   },
 };
+export const load = () => loadArrangement(score);
 export const createSong = () => createArrangement(info, score);

@@ -1,4 +1,4 @@
-import { createArrangement } from "../lib/arranged-song.js";
+import { createArrangement, loadArrangement } from "../lib/arranged-song.js";
 
 // Ambient in Ab major, no drums. Soft piano swells and a deep sine drone carry
 // a dreamy bell melody that drifts like light on water; the middle dips into
@@ -62,4 +62,5 @@ export const score = {
     ripple: { bass: "r-------o-------", comp: "x.....o.........", chordLength: 7 },
   },
 };
+export const load = () => loadArrangement(score);
 export const createSong = () => createArrangement(info, score);

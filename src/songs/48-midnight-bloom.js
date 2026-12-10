@@ -1,4 +1,4 @@
-import { createArrangement } from "../lib/arranged-song.js";
+import { createArrangement, loadArrangement } from "../lib/arranged-song.js";
 
 // Nocturnal deep house in F minor. A rolling sub-bass and a dreamy bell melody
 // open like a flower over a slow i–VI–III–VII turn, bloom into a full warm
@@ -73,4 +73,5 @@ export const score = {
     },
   },
 };
+export const load = () => loadArrangement(score);
 export const createSong = () => createArrangement(info, score);
