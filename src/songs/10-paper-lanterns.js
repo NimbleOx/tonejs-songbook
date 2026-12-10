@@ -34,7 +34,7 @@ export const info = {
     "Future bass in F major with D minor colors, 150 bpm half-time: pumping supersaw chords, a vocal-chop hook, trap hats and a gliding 808.",
   style: "Future bass", // a short label for the song list
   bpm: 150,
-  tags: ["uplifting", "dance", "half-time"],
+  tags: ["uplifting", "dance", "half-time", "opus-5-5-extra"],
   length: 132, // bars, about 3:31
   sections: [
     { name: "Intro", start: 0, type: "intro" },

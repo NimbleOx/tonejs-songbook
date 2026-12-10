@@ -48,7 +48,7 @@ export const info = {
     "Minimalist process music in A Mixolydian: two marimbas slowly phase apart while vibes, clarinets and soft bass pulses bloom around them.",
   style: "Minimalism", // a short label for the song list
   bpm: 120,
-  tags: ["dreamy", "acoustic", "hypnotic"],
+  tags: ["dreamy", "acoustic", "hypnotic", "opus-5-5-extra"],
   length: 148, // bars, 4:56
   // pattern: which pattern the marimbas play. anchor: the bar where that
   // pattern starts from its first note. build: the bar where marimba R

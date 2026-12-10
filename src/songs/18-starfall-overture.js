@@ -51,7 +51,7 @@ export const info = {
     "Orchestral and cinematic, C minor rising to E flat major: spiccato strings, horns, timpani, a choir and a heroic theme.",
   style: "Orchestral", // a short label for the song list
   bpm: 92,
-  tags: ["uplifting", "epic", "cinematic"],
+  tags: ["uplifting", "epic", "cinematic", "opus-5-5-extra"],
   length: 104, // bars, about 4:31
   // chords: one entry per bar ("Fm>G" = Fm for two beats, then G).
   sections: [

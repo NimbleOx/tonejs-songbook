@@ -46,7 +46,7 @@ export const info = {
     "Tango nuevo in D minor: a biting bandoneón, a sliding violin, pizzicato bass and 3-3-2 piano in a workshop where every clock ticks out of time.",
   style: "Tango nuevo", // a short label for the song list
   bpm: 118,
-  tags: ["dark", "acoustic", "global"],
+  tags: ["dark", "acoustic", "global", "opus-5-5-extra"],
   length: 116, // bars: 116 × 240 / 118 = 3:56
   // plan: which PLANS entry the groove follows (one entry per 8 bars)
   sections: [

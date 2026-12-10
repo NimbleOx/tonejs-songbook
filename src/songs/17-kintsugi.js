@@ -57,7 +57,7 @@ export const info = {
     "Cinematic ambient in the D \"in\" scale (D Eb G A Bb), 70 bpm: koto, shakuhachi and taiko, broken fragments slowly mended into one golden theme.",
   style: "Cinematic ambient", // a short label for the song list
   bpm: 70,
-  tags: ["melancholy", "acoustic", "cinematic", "global"],
+  tags: ["melancholy", "acoustic", "cinematic", "global", "opus-5-5-extra"],
   length: 70, // bars, 4:00
   // chords: one chord per `every` bars (names from CHORDS below)
   sections: [

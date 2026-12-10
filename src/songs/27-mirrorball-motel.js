@@ -58,7 +58,7 @@ export const info = {
   style: "Nu-disco", // a short label for the song list
   bpm: 118,
   swing: 0.1,
-  tags: ["playful", "retro", "dance", "groovy"],
+  tags: ["playful", "retro", "dance", "groovy", "opus-5-5-extra"],
   length: 148, // bars: 148 × 240 / 118 = 5:01
   sections: [
     { name: "Intro", start: 0, type: "intro" },

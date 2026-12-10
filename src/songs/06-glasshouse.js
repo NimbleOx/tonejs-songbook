@@ -42,7 +42,7 @@ export const info = {
     "Ambient and partly generative, in D Lydian: a low drone, slow pads, glass bells and plucks drifting like morning light.",
   style: "Ambient", // a short label for the song list
   bpm: 66,
-  tags: ["chill", "dreamy", "uplifting"],
+  tags: ["chill", "dreamy", "uplifting", "opus-5-5-extra"],
   length: 68, // bars, about 4 minutes
   // chords: the chord for each 2-bar step of the section (see CHORDS)
   sections: [

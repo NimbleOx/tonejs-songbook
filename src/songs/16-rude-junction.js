@@ -46,7 +46,7 @@ export const info = {
     "Ragga jungle in D minor: chopped breakbeats, a deep dub sub with slides, minor stabs, sirens and echo throws.",
   style: "Ragga jungle", // a short label for the song list
   bpm: 164,
-  tags: ["dark", "bass-heavy", "dance"],
+  tags: ["dark", "bass-heavy", "dance", "opus-5-5-extra"],
   length: 204, // bars: 204 × 240 / 164 = 4:59
   sections: [
     { name: "Intro", start: 0, type: "intro" },

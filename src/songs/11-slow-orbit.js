@@ -40,7 +40,7 @@ export const info = {
     "Trip-hop in E minor: a dusty swung break, Rhodes minor 9ths, smoky strings and a theremin drifting overhead.",
   style: "Trip-hop", // a short label for the song list
   bpm: 86,
-  tags: ["night", "melancholy", "cinematic", "lo-fi"],
+  tags: ["night", "melancholy", "cinematic", "lo-fi", "opus-5-5-extra"],
   swing: 0.32,
   length: 94, // bars, about 4:22
   sections: [

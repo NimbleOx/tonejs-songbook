@@ -42,7 +42,7 @@ export const info = {
   bpm: 78,
   swing: 0.3,
   length: 80, // bars: 80 × 240 / 78 = 4:06
-  tags: ["chill", "night", "jazzy", "groovy"],
+  tags: ["chill", "night", "jazzy", "groovy", "opus-5-5-extra"],
   // Each section names the data it uses: chords (PROGRESSIONS), comp (COMP),
   // bass (BASS), grooves (GROOVES), lead (LEAD lines, two bars each) and
   // answers (Rhodes licks on given section bars, see ANSWERS).

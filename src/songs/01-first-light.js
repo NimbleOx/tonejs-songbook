@@ -12,7 +12,7 @@ export const info = {
   description: "A lo-fi loop in A minor: soft drums, a warm pad and a wandering melody.",
   style: "Lo-fi loop", // a short label for the song list
   bpm: 84,
-  tags: ["chill", "dreamy", "lo-fi"],
+  tags: ["chill", "dreamy", "lo-fi", "opus-5-5-extra"],
   swing: 0.2, // 0 = straight, ~0.3 = lazy, applied to 16th notes
   // No length, so it loops until you stop it.
 };

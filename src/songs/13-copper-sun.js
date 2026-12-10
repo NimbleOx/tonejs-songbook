@@ -54,7 +54,7 @@ export const info = {
   bpm: 122,
   swing: 0.1,
   length: 152, // bars: 152 × 240 / 122 = 299 s, about 4:59
-  tags: ["uplifting", "global", "dance", "groovy"],
+  tags: ["uplifting", "global", "dance", "groovy", "opus-5-5-extra"],
   sections: [
     { name: "Intro", start: 0, type: "intro" },
     { name: "Groove", start: 16, type: "groove" },

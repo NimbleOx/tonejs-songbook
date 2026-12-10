@@ -47,7 +47,7 @@ export const info = {
     "Glitch-hop funk in B flat minor (Dorian), swung: slap bass, a talkbox wah lead, brass stabs and growling wobble drops.",
   style: "Glitch-hop funk", // a short label for the song list
   bpm: 108,
-  tags: ["playful", "bass-heavy", "groovy"],
+  tags: ["playful", "bass-heavy", "groovy", "opus-5-5-extra"],
   swing: 0.25,
   length: 108, // bars: 108 × 240 / 108 = 4:00
   // edits: glitches on the second half of a bar (section bar → kind), see EDITS

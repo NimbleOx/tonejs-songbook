@@ -55,7 +55,7 @@ export const info = {
   style: "UK garage", // a short label for the song list
   bpm: 132,
   swing: 0.3,
-  tags: ["night", "bass-heavy", "dance", "groovy"],
+  tags: ["night", "bass-heavy", "dance", "groovy", "opus-5-5-extra"],
   length: 132, // bars: 132 × 240 / 132 = 4:00
   // build: the section bar where a 4-bar build-up starts. last: Hook 2.
   sections: [

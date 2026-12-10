@@ -43,7 +43,7 @@ export const info = {
     "Neurofunk drum & bass in F minor: a talking, mutating reese bass, robot stabs, tight two-step drums and cold FM bells.",
   style: "Neurofunk", // a short label for the song list
   bpm: 172,
-  tags: ["dark", "bass-heavy", "dance"],
+  tags: ["dark", "bass-heavy", "dance", "opus-5-5-extra"],
   length: 216, // bars: 216 × 240 / 172 ≈ 5:01
   sections: [
     { name: "Intro", start: 0, type: "intro" },

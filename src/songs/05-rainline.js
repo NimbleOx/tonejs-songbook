@@ -45,7 +45,7 @@ export const info = {
     "Liquid drum & bass in C minor: rain, Rhodes-style 9th chords, a rolling reese and a soft vocal hook.",
   style: "Liquid drum & bass", // a short label for the song list
   bpm: 174,
-  tags: ["night", "melancholy", "jazzy", "dance"],
+  tags: ["night", "melancholy", "jazzy", "dance", "opus-5-5-extra"],
   length: 216, // bars, about 4:58
   sections: [
     { name: "Rain", start: 0, type: "rain" },

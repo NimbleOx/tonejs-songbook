@@ -39,7 +39,7 @@ export const info = {
     "Uplifting trance in B flat minor with a lift to D flat major, 138 bpm: rolling bass, gated supersaws, a piano-and-strings breakdown and a supersaw climax.",
   style: "Uplifting trance", // a short label for the song list
   bpm: 138,
-  tags: ["uplifting", "epic", "dance"],
+  tags: ["uplifting", "epic", "dance", "opus-5-5-extra"],
   length: 208, // bars: 208 × 240 / 138 ≈ 6:02
   sections: [
     { name: "Intro", start: 0, type: "intro" },

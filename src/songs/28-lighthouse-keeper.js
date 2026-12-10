@@ -37,7 +37,7 @@ export const info = {
     "Instrumental post-rock in D major and B minor: a lone delay-soaked guitar grows through a storm into a tremolo-picked climax.",
   style: "Post-rock", // a short label for the song list
   bpm: 96,
-  tags: ["melancholy", "epic", "cinematic"],
+  tags: ["melancholy", "epic", "cinematic", "opus-5-5-extra"],
   length: 144, // bars: exactly six minutes
   // prog: the chord progression. arp: which arpeggio version each 8-bar
   // phrase uses; bass: which bass pattern (the last entry repeats).

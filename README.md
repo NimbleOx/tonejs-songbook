@@ -13,7 +13,8 @@ Edit its file in `src/songs/` and save: the new version takes over without stopp
 
 ## Songs
 
-Each file in `src/songs/` is one song.
+Each file in `src/songs/` is one song. All 32 so far were written by Claude Opus 5.5 at
+extra effort, so they also carry the `opus-5-5-extra` tag (left out of the table below).
 
 | # | Song | Style | Length | Tags |
 | --- | --- | --- | --- | --- |
@@ -95,8 +96,9 @@ Finding a song:
 
 ### Tags
 
-Tags come in three groups, and the song list shows them in rows by group. Give a song
-three or four: one or two moods, then whichever sound and rhythm tags fit.
+Tags come in four groups, and the song list shows them in rows by group. Give a song
+three or four: one or two moods, then whichever sound and rhythm tags fit. Then add a
+"made by" tag for who wrote it.
 
 | Group | Tag | Means |
 | --- | --- | --- |
@@ -119,6 +121,7 @@ three or four: one or two moods, then whichever sound and rhythm tags fit.
 | | `groovy` | funky, swung, syncopated: it makes you nod |
 | | `half-time` | a fast tempo with the drums at half speed |
 | | `hypnotic` | repeats and slowly evolves |
+| made by | `opus-5-5-extra` | written by Claude Opus 5.5 at extra effort (all of songs 1–32) |
 
 The list lives in `src/tags.js`. A tag that isn't in it still works; it shows up in an
 "other" row, so add it to the list (and here) if it's going to stay.

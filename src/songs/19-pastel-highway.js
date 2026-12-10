@@ -58,7 +58,7 @@ export const info = {
   bpm: 112,
   swing: 0.08,
   length: 112, // bars: 112 × 240 / 112 = 4:00
-  tags: ["uplifting", "retro", "groovy"],
+  tags: ["uplifting", "retro", "groovy", "opus-5-5-extra"],
   // key: semitones above F major. full: brass on every phrase plus the string line.
   // final: the brass sings the second hook in harmony under the lead.
   sections: [

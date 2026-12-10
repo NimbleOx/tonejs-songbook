@@ -44,7 +44,7 @@ export const info = {
     "Half-time chillstep in C# minor: a felt piano motif, warm rounded wobbles over a deep sub, vocal chops and a soaring lead.",
   style: "Chillstep", // a short label for the song list
   bpm: 140,
-  tags: ["chill", "melancholy", "bass-heavy", "half-time"],
+  tags: ["chill", "melancholy", "bass-heavy", "half-time", "opus-5-5-extra"],
   length: 172, // bars, about 4:55
   sections: [
     { name: "Intro", start: 0, type: "intro" },

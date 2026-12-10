@@ -44,7 +44,7 @@ export const info = {
   style: "Lullaby", // a short label for the song list
   bpm: 56,
   swing: 0,
-  tags: ["dreamy", "night", "acoustic"],
+  tags: ["dreamy", "night", "acoustic", "opus-5-5-extra"],
   length: 44, // bars: 44 × 240 / 56 ≈ 3:09
   // Extra fields the conductor reads:
   //   tune      which melody and chords (see TUNES)

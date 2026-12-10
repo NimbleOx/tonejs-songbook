@@ -38,7 +38,7 @@ export const info = {
     "Deep house in F minor: warm FM chord stabs, a round bass and a glassy hook, hypnotic and late-night.",
   style: "Deep house", // a short label for the song list
   bpm: 122,
-  tags: ["night", "dance", "hypnotic"],
+  tags: ["night", "dance", "hypnotic", "opus-5-5-extra"],
   swing: 0.12,
   length: 152, // bars: 152 × 240 / 122 ≈ 4:59
   sections: [

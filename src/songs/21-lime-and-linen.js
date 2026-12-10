@@ -45,7 +45,7 @@ export const info = {
   style: "Bossa nova", // a short label for the song list
   bpm: 132,
   swing: 0.12, // a breath of lilt on the off 16ths (the shaker), still mostly straight
-  tags: ["chill", "acoustic", "global", "jazzy"],
+  tags: ["chill", "acoustic", "global", "jazzy", "opus-5-5-extra"],
   length: 116, // bars: 116 × 240 / 132 ≈ 3:31
   sections: [
     { name: "Intro", start: 0, type: "intro" },

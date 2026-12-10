@@ -42,7 +42,7 @@ export const info = {
     "Chiptune in C major: a cheerful 8-bit game theme with pulse leads, a triangle bass, an A minor boss fight and a key change up.",
   style: "Chiptune", // a short label for the song list
   bpm: 150,
-  tags: ["playful", "uplifting", "retro"],
+  tags: ["playful", "uplifting", "retro", "opus-5-5-extra"],
   length: 116, // bars, about 3:06
   sections: [
     { name: "Title", start: 0, type: "title" },

@@ -45,7 +45,7 @@ export const info = {
     "Synthwave in D minor: octave-pulse bass, gated snares, chorused pads and a singing lead on a night drive.",
   style: "Synthwave", // a short label for the song list
   bpm: 104,
-  tags: ["night", "uplifting", "retro"],
+  tags: ["night", "uplifting", "retro", "opus-5-5-extra"],
   length: 120, // bars, about 4:37
   sections: [
     { name: "Intro", start: 0, type: "intro" },

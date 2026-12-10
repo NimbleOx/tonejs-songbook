@@ -45,7 +45,7 @@ export const info = {
   style: "Western score", // a short label for the song list
   bpm: 84,
   swing: 0.12, // just enough to make the gallop lope
-  tags: ["epic", "acoustic", "cinematic"],
+  tags: ["epic", "acoustic", "cinematic", "opus-5-5-extra"],
   length: 74, // bars: 74 × 240 / 84 ≈ 3:31
   // chords: one per bar ("Am|B" = Am for two beats, then B)
   // choir: the choir pad follows the chords; full: the big five-voice choir

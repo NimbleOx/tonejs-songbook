@@ -28,7 +28,7 @@ export const info = {
     "Half-time bass music in G minor: deep sub, wobbles, growls, a soaring lead and three drops.",
   style: "Half-time bass music", // a short label for the song list
   bpm: 140,
-  tags: ["dark", "epic", "bass-heavy", "half-time"],
+  tags: ["dark", "epic", "bass-heavy", "half-time", "opus-5-5-extra"],
   length: 176, // bars, about five minutes
   sections: [
     { name: "Intro", start: 0, type: "intro" },

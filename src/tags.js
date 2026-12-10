@@ -1,7 +1,7 @@
-// The tags songs use, in three groups. The song list shows them in this order.
+// The tags songs use, in groups. The song list shows them in this order.
 // Give a song one or two moods, then whichever sound and rhythm tags fit:
-// three or four tags in all. A tag that isn't listed here still works and
-// shows up under "other".
+// three or four tags in all. Then add who made it (the "made by" group).
+// A tag that isn't listed here still works and shows up under "other".
 export const TAG_GROUPS = [
   {
     name: "mood",
@@ -14,6 +14,10 @@ export const TAG_GROUPS = [
   {
     name: "rhythm",
     tags: ["dance", "groovy", "half-time", "hypnotic"],
+  },
+  {
+    name: "made by",
+    tags: ["opus-5-5-extra"],
   },
 ];
 

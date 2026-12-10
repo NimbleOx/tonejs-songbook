@@ -51,7 +51,7 @@ export const info = {
   style: "Boom-bap", // a short label for the song list
   bpm: 90,
   swing: 0.25,
-  tags: ["chill", "jazzy", "lo-fi", "groovy"],
+  tags: ["chill", "jazzy", "lo-fi", "groovy", "opus-5-5-extra"],
   length: 80, // bars: 80 × 240 / 90 ≈ 3:33
   // seqs / beats / bass / fills: one per 8-bar block of the section
   // scratch: section bar → scratch phrase (see SCRATCH)

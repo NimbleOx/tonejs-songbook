@@ -33,7 +33,7 @@ export const info = {
     "Acid techno in A minor with Phrygian touches: a rumbling kick, a squelching 303 line and a choir in a stone hall.",
   style: "Acid techno", // a short label for the song list
   bpm: 132,
-  tags: ["dark", "dance", "hypnotic"],
+  tags: ["dark", "dance", "hypnotic", "opus-5-5-extra"],
   length: 192, // bars, about 5:50
   // riff: which acid riff plays in each bar (see RIFFS), one character per bar, looping
   // key:  which note the riff is moved to in each bar (see KEYS)

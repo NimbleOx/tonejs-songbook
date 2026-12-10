@@ -44,7 +44,7 @@ export const info = {
   bpm: 140,
   swing: 0, // swung 8ths are placed by hand (see AND)
   length: 162, // 5 choruses of 32 bars + 2 bars for the last chord to ring: 162 × 240 / 140 = 4:38
-  tags: ["night", "acoustic", "jazzy", "groovy"],
+  tags: ["night", "acoustic", "jazzy", "groovy", "opus-5-5-extra"],
   sections: [
     { name: "Head", start: 0, type: "head" },
     { name: "Horn Solo", start: 32, type: "hornSolo" },

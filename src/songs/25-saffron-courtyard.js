@@ -50,7 +50,7 @@ export const info = {
     "Rumba flamenca in A Phrygian: strummed nylon guitar and rasgueados, picado runs, interlocking palmas, cajón and a warm bass, with a turn to C major.",
   style: "Rumba flamenca", // a short label for the song list
   bpm: 112,
-  tags: ["uplifting", "acoustic", "global", "groovy"],
+  tags: ["uplifting", "acoustic", "global", "groovy", "opus-5-5-extra"],
   length: 112, // bars: 112 × 240 / 112 = 4:00
   sections: [
     { name: "Intro", start: 0, type: "intro" },

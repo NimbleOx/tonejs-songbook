@@ -36,7 +36,7 @@ export const info = {
     "Roots dub in B minor with a light swing: one-drop drums, a deep rolling bass, melodica, organ bubble, sirens and echo throws.",
   style: "Roots dub", // a short label for the song list
   bpm: 74,
-  tags: ["chill", "bass-heavy", "global", "groovy"],
+  tags: ["chill", "bass-heavy", "global", "groovy", "opus-5-5-extra"],
   swing: 0.22,
   length: 92, // bars, about five minutes
   sections: [
