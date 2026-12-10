@@ -255,6 +255,10 @@ const MASTER = automation([[0, 0.84], [141, 0.84], [144, 0.034]], { exponential:
 // ── Small helpers (plain functions, no audio) ────────────────
 
 // A deterministic "random" number in [0, 1) for humanizing
+// A player's feel: up to `ms` milliseconds behind the beat, by a different
+// amount every note, but the same on every playback and section jump
+const late = (ms, a, b, salt) => (ms / 1000) * hash(a, b, salt);
+
 function hash(a, b, salt = 0) {
   let h = Math.imul(a + 1, 374761393) ^ Math.imul(b + 1, 668265263) ^ Math.imul(salt + 1, 1103515245);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -388,7 +392,7 @@ export function createSong() {
     if (!n) return;
     // Like a picking hand: the bass string firm, the inner strings lighter
     const accent = step === 0 ? 0.9 : step >= 10 ? 0.78 : 0.62;
-    arp.triggerAttackRelease(n.note, steps(n.length), time, accent * (0.88 + 0.12 * hash(bar, step, 1)));
+    arp.triggerAttackRelease(n.note, steps(n.length), time + late(8, bar, step, 31), accent * (0.88 + 0.12 * hash(bar, step, 1)));
   }
 
   // ── Glockenspiel ───────────────────────────────────────────
@@ -403,7 +407,7 @@ export function createSong() {
     const n = lineAt(line, step);
     if (!n || (sparse && step % 8)) return;
     // A glockenspiel bar rings however long the note is written
-    glock.triggerAttackRelease(freq(n.note, shift), steps(8), time, level * (0.85 + 0.15 * hash(bar, step, 3)));
+    glock.triggerAttackRelease(freq(n.note, shift), steps(8), time + late(6, bar, step, 32), level * (0.85 + 0.15 * hash(bar, step, 3)));
   }
 
   // ── Strings: a warm section behind a slow lowpass ──────────
@@ -455,7 +459,7 @@ export function createSong() {
     if (!b) return;
     const chord = CHORDS[chordAt(bar)];
     const note = { r: chord.root, o: freq(chord.root, 12), f: chord.fifth, n: CHORDS[chordAt(bar + 1)].root }[b.symbol];
-    bassNote(note, time, steps(b.length) * 0.92, velocity * (0.92 + 0.08 * hash(bar, step, 2)));
+    bassNote(note, time + late(5, bar, step, 33), steps(b.length) * 0.92, velocity * (0.92 + 0.08 * hash(bar, step, 2)));
   }
 
   // ── Tremolo guitars: overdriven saws picked as fast as they go ─
@@ -501,7 +505,7 @@ export function createSong() {
     if (!n) return;
     const note = harmony ? thirdBelow(n.note) : freq(n.note, shift);
     const dig = n.start === step ? 1.1 : 1; // the first pick of a new note digs in
-    tremolo(synth, note, time, bar, step, rate, Math.min(1, level * dig), salt);
+    tremolo(synth, note, time + late(6, bar, step, 34 + salt), bar, step, rate, Math.min(1, level * dig), salt);
   }
 
   // ── Drums ───────────────────────────────────────────────────
@@ -589,12 +593,12 @@ export function createSong() {
 
   function kit(time, bar, step, groove, level = 1) {
     const k = hit(groove.kick[bar % 2], step);
-    if (k) kick(time, k * level);
+    if (k) kick(time + late(2, bar, step, 35), k * level);
     const s = hit(groove.snare, step);
-    if (s) snare(time, s * level);
+    if (s) snare(time + late(8, bar, step, 36), s * level); // the snare lays back
     if (groove.ride) {
       const r = hit(groove.ride, step);
-      if (r) ride(time, r * level);
+      if (r) ride(time + late(5, bar, step, 37), r * level);
       const b = hit(groove.bell, step);
       if (b) rideBell(time, b * level);
     }

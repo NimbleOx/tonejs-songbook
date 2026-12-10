@@ -323,6 +323,10 @@ const thumbFifth = (chord) => {
 
 // A small deterministic "random" number from 0 to 1 for (bar, step, salt),
 // so the same bar always plays the same way. Used to humanize velocities.
+// A player's feel: up to `ms` milliseconds behind the beat, by a different
+// amount every note, but the same on every playback and section jump
+const late = (ms, a, b, salt) => (ms / 1000) * hash(a, b, salt);
+
 function hash(bar, step, salt = 0) {
   let h = Math.imul(bar + 1, 73856093) ^ Math.imul(step + 1, 19349663) ^ Math.imul(salt + 1, 83492791);
   h = Math.imul(h ^ (h >>> 15), 2246822519);
@@ -421,7 +425,7 @@ export function createSong() {
     if (!n) return;
     const ghost = n.symbol === "o";
     const velocity = level * (ghost ? 0.32 : 0.7) * (0.88 + 0.24 * hash(bar, step, 1));
-    strum(time, strokeChord(bar, step).v, steps(n.length) * 0.9, velocity, ghost ? 0.006 : 0.011);
+    strum(time + late(9, bar, step, 31), strokeChord(bar, step).v, steps(n.length) * 0.9, velocity, ghost ? 0.006 : 0.011);
   }
 
   // The thumb: root on beat 1, fifth on beat 3 (or the second chord's root)
@@ -429,7 +433,7 @@ export function createSong() {
     if (step !== 0 && step !== 8) return;
     const [first, second] = harmonyAt(bar);
     const midi = step === 0 ? thumbRoot(first) : first !== second ? thumbRoot(second) : thumbFifth(first);
-    guitar.triggerAttackRelease(nameOf(midi), steps(7), time, level * (0.62 + 0.08 * hash(bar, step, 2)));
+    guitar.triggerAttackRelease(nameOf(midi), steps(7), time + late(6, bar, step, 32), level * (0.62 + 0.08 * hash(bar, step, 2)));
   }
 
   // ── Bass: a plucked double bass, roots and fifths in 2 ──────────
@@ -465,7 +469,7 @@ export function createSong() {
       velocity = 0.85;
     }
     const duration = Math.max(0.08, steps(length) - 0.04);
-    bassSynth.triggerAttackRelease(hz(midi), duration, time, velocity * (0.9 + 0.1 * hash(bar, step, 4)));
+    bassSynth.triggerAttackRelease(hz(midi), duration, time + late(5, bar, step, 33), velocity * (0.9 + 0.1 * hash(bar, step, 4)));
   }
 
   // Gentle sidechain: the bass dips a little under each kick.
@@ -550,9 +554,9 @@ export function createSong() {
   function drums(time, bar, step, d) {
     const filling = d.fill && step >= 8;
     const k = d.kick ? hit(KICK[d.kick], step) : 0;
-    if (k && !(filling && step > 8)) kick(time, k * 0.85);
-    if (d.rim && !filling && hit(RIM[d.rim], (bar % 2) * 16 + step)) rim(time, 0.8 + 0.2 * hash(bar, step, 2));
-    if (d.shaker) shake(time, d.shaker * SHAKER[step % 4] * (0.85 + 0.3 * hash(bar, step, 3)));
+    if (k && !(filling && step > 8)) kick(time + late(2, bar, step, 34), k * 0.85);
+    if (d.rim && !filling && hit(RIM[d.rim], (bar % 2) * 16 + step)) rim(time + late(7, bar, step, 35), 0.8 + 0.2 * hash(bar, step, 2));
+    if (d.shaker) shake(time + late(6, bar, step, 36), d.shaker * SHAKER[step % 4] * (0.85 + 0.3 * hash(bar, step, 3)));
     if (filling) brush(time, 0.25 + 0.07 * (step - 8));
     else if (d.pickup && step >= 12) brush(time, 0.3 + 0.1 * (step - 12));
     else if (d.taps && step % 2 === 0) brush(time, d.taps * (step % 4 === 0 ? 0.75 : 0.45) * (0.85 + 0.3 * hash(bar, step, 5)));
@@ -578,7 +582,7 @@ export function createSong() {
     if (!n) return;
     const duration = Math.max(0.08, steps(n.length) - 0.03);
     const velocity = level * (0.8 + 0.15 * hash(index, n.length, 7));
-    fluteSynth.triggerAttackRelease(n.note, duration, time, velocity);
+    fluteSynth.triggerAttackRelease(n.note, duration, time + late(14, index, n.length, 37), velocity);
   }
 
   // ── Piano: a recorded grand, a little right ──
@@ -592,7 +596,7 @@ export function createSong() {
     const n = lineAt(line, index);
     if (!n) return;
     const velocity = level * (0.85 + 0.15 * hash(index, n.length, 11));
-    piano.triggerAttackRelease(shift(n.note, semitones), Math.max(0.06, steps(n.length) - 0.02), time, velocity);
+    piano.triggerAttackRelease(shift(n.note, semitones), Math.max(0.06, steps(n.length) - 0.02), time + late(10, index, n.length, 38), velocity);
   }
   // A soft rolled chord, an octave above the guitar (the first bridge)
   function pianoChord(time, chord, velocity) {

@@ -940,14 +940,19 @@ export function createSong() {
       leadLevel.gain.rampTo(levels.lead, glide, time);
       brassLevel.gain.rampTo(levels.brass * boost, glide, time);
 
+      // A band's feel: each player sits up to a few milliseconds behind the
+      // beat, by a different amount every step (the pads and effects don't).
+      // The bass locks with the drums, so the kick still ducks it first.
       const now = { time, bar, step, section, b: section.bar };
-      drums(now);
-      bass(now);
-      keys(now);
-      chops(now);
-      horns(now);
+      const behind = (ms, salt) => ({ ...now, time: time + (ms / 1000) * hash(bar, step, salt) });
+      const rhythm = behind(2, 31);
+      drums(rhythm);
+      bass(rhythm);
+      keys(behind(10, 33));
+      chops(behind(8, 34));
+      horns(behind(12, 35));
       pads(now);
-      singer(now);
+      singer(behind(12, 36));
       effects(now);
     }),
   );
