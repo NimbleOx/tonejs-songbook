@@ -1,0 +1,182 @@
+// Instruments and score playback for composed, finite songs. All musical choices
+// (voicings, melodies, bass rhythms and section orchestration) live in the scores.
+import * as Tone from "tone";
+import { collector, everyStep, hit, lineAt, sectionAt, steps } from "./music.js";
+
+const PRESETS = {
+  felt: { wave: "custom", partials: [1, .35, .14, .06], attack: .008, decay: 1.8, sustain: .12, release: .8, cutoff: 2400, volume: -14 },
+  electric: { fm: true, harmonicity: 2, index: 1.8, attack: .004, decay: 1.6, sustain: .16, release: .7, cutoff: 3800, volume: -5 },
+  guitar: { fm: true, harmonicity: 1, index: 2.4, attack: .003, decay: .65, sustain: .08, release: .25, cutoff: 3300, volume: -4 },
+  mallet: { fm: true, harmonicity: 3, index: 1.1, attack: .002, decay: .9, sustain: 0, release: .35, cutoff: 4600, volume: -3 },
+  glass: { fm: true, harmonicity: 2.01, index: 3, attack: .005, decay: 1.8, sustain: .04, release: .8, cutoff: 4300, volume: -5 },
+  reed: { wave: "triangle", attack: .035, decay: .15, sustain: .7, release: .22, cutoff: 3200, volume: -17 },
+  brass: { wave: "sawtooth", attack: .025, decay: .2, sustain: .5, release: .16, cutoff: 1800, volume: -21 },
+  organ: { wave: "custom", partials: [1, .55, .2, .35, 0, .1], attack: .012, decay: .1, sustain: .8, release: .18, cutoff: 2800, volume: -21 },
+  analog: { wave: "sawtooth", attack: .008, decay: .24, sustain: .35, release: .2, cutoff: 2600, volume: -21 },
+  pluck: { wave: "triangle", attack: .003, decay: .28, sustain: .04, release: .2, cutoff: 3600, volume: -13 },
+  strings: { wave: "fatsawtooth", attack: .45, decay: .5, sustain: .6, release: 1.1, cutoff: 1700, volume: -26 },
+};
+const up = (note, semitones) => Tone.Frequency(note).transpose(semitones).toNote();
+const grid = (text) => text.replace(/[\s|]/g, "");
+
+function instruments(options) {
+  const { add, dispose } = collector();
+  const out = add(new Tone.Gain(options.level ?? .85));
+  out.connect(add(new Tone.Filter(30, "highpass").toDestination()));
+  // Freeverb is ready immediately, including after a section seek.
+  const room = add(new Tone.Freeverb({ roomSize: options.room ?? .7, dampening: 3600, wet: 1 }));
+  room.chain(add(new Tone.Gain(.24)), out);
+  const echo = add(new Tone.FeedbackDelay({ delayTime: options.delay ?? "8n.", feedback: options.feedback ?? .28, wet: 1 }));
+  echo.chain(add(new Tone.Filter(2800, "lowpass")), add(new Tone.Gain(.2)), out);
+  const send = (node, destination, amount) => node.connect(add(new Tone.Gain(amount).connect(destination)));
+  const voices = {};
+  for (const [part, fallback, pan] of [["chords", "electric", -.18], ["lead", "reed", .08], ["accent", "mallet", .32], ["pad", "strings", -.08]]) {
+    const p = PRESETS[options[part] ?? fallback];
+    const synthOptions = {
+      oscillator: p.partials ? { type: "custom", partials: p.partials } : { type: p.wave ?? "sine" },
+      envelope: { attack: p.attack, decay: p.decay, sustain: p.sustain, release: p.release, decayCurve: "linear" },
+      volume: p.volume + (options[`${part}Volume`] ?? (part === "accent" ? -3 : 0)),
+    };
+    if (p.fm) Object.assign(synthOptions, {
+      harmonicity: p.harmonicity, modulationIndex: p.index, modulation: { type: "sine" },
+      modulationEnvelope: { attack: .002, decay: .2, sustain: .1, release: .2 },
+    });
+    const synth = add(new Tone.PolySynth(p.fm ? Tone.FMSynth : Tone.Synth, synthOptions));
+    synth.maxPolyphony = 24;
+    const filter = add(new Tone.Filter({ frequency: p.cutoff, type: "lowpass", Q: .6, rolloff: -12 }));
+    const panner = add(new Tone.Panner(pan));
+    synth.chain(filter, panner, out);
+    send(panner, room, part === "pad" ? .8 : .4);
+    if (part === "chords" && options.chordEcho) send(panner, echo, options.chordEcho);
+    if (part === "accent" || part === "lead") send(panner, echo, options.echo ?? .3);
+    voices[part] = { synth, filter, cutoff: p.cutoff };
+  }
+  const bassGain = add(new Tone.Gain(1).connect(out));
+  const bass = add(new Tone.MonoSynth({
+    oscillator: { type: options.bassWave ?? "triangle" },
+    filter: { type: "lowpass", Q: options.bassResonance ?? .6, rolloff: -24 },
+    filterEnvelope: { attack: .005, decay: .15, sustain: .25, release: .12, baseFrequency: 140, octaves: 2, ...options.bassFilterEnvelope },
+    envelope: { attack: .008, decay: .22, sustain: .45, release: .14 }, volume: options.bassVolume ?? -15,
+  }).connect(bassGain));
+  voices.bass = { synth: bass };
+  const kick = add(new Tone.MembraneSynth({ pitchDecay: .025, octaves: 5,
+    envelope: { attack: .002, decay: .24, sustain: 0, release: .06 }, volume: options.kickVolume ?? -13,
+  }).connect(out));
+  const snare = add(new Tone.NoiseSynth({ noise: { type: "pink" },
+    envelope: { attack: .002, decay: .12, sustain: 0, release: .025 }, volume: options.snareVolume ?? -16,
+  }));
+  snare.chain(add(new Tone.Filter(1000, "highpass")), add(new Tone.Filter(5200, "lowpass")), out);
+  const hat = add(new Tone.NoiseSynth({ noise: { type: "white" },
+    envelope: { attack: .001, decay: .035, sustain: 0, release: .015 }, volume: -25,
+  }));
+  hat.chain(add(new Tone.Filter(3900, "highpass")), add(new Tone.Filter(6500, "lowpass")), out);
+  const rim = add(new Tone.MembraneSynth({ pitchDecay: .006, octaves: 1.5,
+    envelope: { attack: .001, decay: .05, sustain: 0, release: .02 }, volume: -23,
+  }));
+  rim.chain(add(new Tone.Filter(600, "highpass")), out);
+  const tom = add(new Tone.MembraneSynth({ pitchDecay: .04, octaves: 2,
+    envelope: { attack: .003, decay: .18, sustain: 0, release: .04 }, volume: -19,
+  }).connect(out));
+  return {
+    add, dispose,
+    note(part, notes, length, time, velocity = .65) {
+      if (notes && velocity > 0) voices[part].synth.triggerAttackRelease(notes, steps(length), time, Math.min(1, velocity));
+    },
+    drum(part, time, velocity) {
+      if (part === "kick") {
+        kick.triggerAttackRelease("C1", .1, time, velocity);
+        bassGain.gain.cancelAndHoldAtTime(time);
+        bassGain.gain.linearRampToValueAtTime(.52, time + .006);
+        bassGain.gain.linearRampToValueAtTime(1, time + .085);
+      } else if (part === "snare") snare.triggerAttackRelease(.06, time, velocity);
+      else if (part === "hat") hat.triggerAttackRelease(.02, time, velocity);
+      else if (part === "rim") rim.triggerAttackRelease("G4", .02, time, velocity);
+      else tom.triggerAttackRelease("G2", .08, time, velocity);
+    },
+    mix(section, progress, remaining, time) {
+      const brightness = (section.brightness ?? 1) + (section.open ?? 0) * progress;
+      for (const part of ["chords", "lead", "pad"]) {
+        voices[part].filter.frequency.rampTo(Math.min(5500, voices[part].cutoff * brightness), steps(1), time);
+      }
+      out.gain.rampTo((options.level ?? .85) * Math.min(1, Math.max(0, remaining / 2)), steps(1), time);
+    },
+  };
+}
+
+// A score has named harmony/melody sequences, named grooves, and orchestration
+// on info.sections. Each line has 16 tokens; '-' sustains and '.' rests. Bass
+// grids use r=root, f=fifth, o=octave, n=next root and c=chromatic approach.
+export function createArrangement(info, score) {
+  const band = instruments(score.sound);
+  band.add(everyStep(({ time, bar, step }) => {
+    if (bar >= info.length) return;
+    const s = sectionAt(info, bar);
+    const sequence = score.harmony[s.harmony ?? "A"];
+    const chordIndex = s.bar % sequence.length;
+    const [root, ...chord] = sequence[chordIndex].split(" ");
+    const nextRoot = sequence[(chordIndex + 1) % sequence.length].split(" ")[0];
+    const position = bar + step / 16;
+    const progress = (s.bar + step / 16) / s.bars;
+    band.mix(s, progress, info.length - position, time);
+    const groove = score.grooves[s.groove ?? "main"];
+    const finish = s.bar === s.bars - 1;
+    const fill = s.fill && finish && step >= 12;
+    for (const part of ["kick", "snare", "hat", "rim", "tom"]) {
+      const pattern = (fill && groove.fill?.[part]) || groove[part];
+      if (!pattern || !s.drums) continue;
+      const velocity = hit(pattern, (s.bar % 2) * 16 + step);
+      if (velocity) band.drum(part, time, velocity * s.drums * (part === "hat" && step % 4 ? .68 : .9));
+    }
+    // Pitched bass lines give a groove its own melody independent of the chords.
+    if (s.bass && groove.bassLine) {
+      const line = groove.bassLine[s.bar % groove.bassLine.length];
+      const event = lineAt(line, step);
+      if (event) band.note("bass", event.note, event.length * .86, time, s.bass);
+    } else if (s.bass) {
+      const pattern = grid(groove.bass);
+      const index = (s.bar * 16 + step) % pattern.length;
+      const symbol = pattern[index];
+      const note = { r: root, f: up(root, 7), o: up(root, 12), n: nextRoot, c: up(nextRoot, -1) }[symbol];
+      if (note) {
+        let duration = 1;
+        while (index + duration < pattern.length && pattern[index + duration] === "-") duration++;
+        band.note("bass", note, duration * .86, time, s.bass);
+      }
+    }
+    const comp = groove.comp;
+    if (comp && s.chords) {
+      const velocity = hit(comp, s.bar * 16 + step);
+      if (velocity) {
+        // Rolled attacks leave a little space around the bass and the kick.
+        chord.forEach((note, i) => band.note("chords", note, s.chordLength ?? groove.chordLength ?? 3,
+          time + i * (score.strum ?? .007), velocity * s.chords));
+      }
+    }
+    if (s.pad && step === 0) band.note("pad", chord, 14.8, time, s.pad);
+    const melody = score.melodies[s.melody];
+    if (melody) {
+      const event = lineAt(melody[s.bar % melody.length], step);
+      if (event) {
+        const note = s.octave ? up(event.note, s.octave * 12) : event.note;
+        const velocity = (s.lead ?? .75) * (step % 4 ? .87 : 1);
+        band.note(s.melodyPart ?? "lead", note, event.length * .91, time, velocity);
+        if (s.double) band.note("accent", up(note, -12), event.length * .8, time + .012, s.double);
+      }
+    }
+    // An independently composed answering line, when present, takes the place
+    // of the arpeggio. Otherwise the arpeggio's period can cross bar lines.
+    const answer = score.answers?.[s.answer];
+    if (answer) {
+      const event = lineAt(answer[s.bar % answer.length], step);
+      if (event) band.note("accent", event.note, event.length * .85, time, s.accent ?? .45);
+    } else if (s.arp) {
+      const pattern = score.arps[s.arp];
+      const degree = pattern[(s.bar * 16 + step) % pattern.length];
+      if (degree !== null) {
+        const note = up(chord[degree % chord.length], 12 * Math.floor(degree / chord.length));
+        band.note(s.arpPart ?? "accent", note, score.arpLength ?? 1.6, time, (s.accent ?? .4) * (step % 4 ? .82 : 1));
+      }
+    }
+  }));
+  return band.dispose;
+}

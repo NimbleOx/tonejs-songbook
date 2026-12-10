@@ -17,7 +17,7 @@ export const TAG_GROUPS = [
   },
   {
     name: "made by",
-    tags: ["opus-5-5-extra"],
+    tags: ["opus-5-5-extra", "astra-6-2-high"],
   },
 ];
 

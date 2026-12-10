@@ -13,7 +13,7 @@ Edit its file in `src/songs/` and save: the new version takes over without stopp
 
 ## Songs
 
-Each file in `src/songs/` is one song. All 32 so far were written by Claude Opus 5.5 at
+Each file in `src/songs/` is one song. The first 32 were written by Claude Opus 5.5 at
 extra effort, so they also carry the `opus-5-5-extra` tag (left out of the table below).
 
 | # | Song | Style | Length | Tags |
@@ -50,6 +50,21 @@ extra effort, so they also carry the `opus-5-5-extra` tag (left out of the table
 | 30 | Tango for a Broken Clock | Tango nuevo, D minor, 118 bpm | 3:56 | dark, acoustic, global |
 | 31 | Ember Drift | Half-time chillstep, C sharp minor, 140 bpm | 4:55 | chill, melancholy, bass-heavy, half-time |
 | 32 | Moth Lullaby | Music-box lullaby in 12/8, F major, 56 bpm | 3:09 | dreamy, night, acoustic |
+| 33 | Tidal Relay | Progressive breaks, 128 bpm | 4:15 | night, uplifting, bass-heavy, dance, astra-6-2-high |
+| 34 | Apricot Steps | Jazz-funk, 102 bpm | 3:45 | playful, jazzy, groovy, astra-6-2-high |
+| 35 | Red Mesa Wire | Desert blues, 112 bpm | 4:00 | hypnotic, global, groovy, astra-6-2-high |
+| 36 | Folded Satellites | Melodic IDM, 96 bpm | 4:00 | dreamy, playful, hypnotic, astra-6-2-high |
+| 37 | Sunday Windows | Gospel soul, 76 bpm | 3:47 | uplifting, chill, jazzy, groovy, astra-6-2-high |
+| 38 | Afterimage Arcade | Electro, 124 bpm | 4:07 | retro, playful, bass-heavy, dance, astra-6-2-high |
+| 39 | Ink on the Platform | Chamber piano, 72 bpm | 4:00 | melancholy, acoustic, cinematic, astra-6-2-high |
+| 40 | Saltwater Polaroid | Balearic, 110 bpm | 4:04 | chill, uplifting, dance, groovy, astra-6-2-high |
+| 41 | Five Against the Sky | Cinematic electronica, 100 bpm | 4:28 | epic, cinematic, hypnotic, astra-6-2-high |
+| 42 | The Last Tram | Dub techno, 126 bpm | 4:34 | night, dark, dance, hypnotic, astra-6-2-high |
+| 43 | Loose Gravel | Freeform bass, F minor, 144 bpm | 3:20 | dark, bass-heavy, half-time, astra-6-2-high |
+| 44 | Kiln Teeth | Warehouse techno, E minor, 138 bpm | 3:43 | dark, bass-heavy, dance, hypnotic, astra-6-2-high |
+| 45 | Pocket Dial | Bassline garage, B flat minor, 132 bpm | 3:24 | playful, bass-heavy, groovy, dance, astra-6-2-high |
+| 46 | Brine Pool | Deep dub techno, G minor, 122 bpm | 3:56 | night, bass-heavy, hypnotic, astra-6-2-high |
+| 47 | Mercury Switch | Acid electro, A minor, 146 bpm | 3:30 | epic, bass-heavy, dance, astra-6-2-high |
 
 To add a song, create a new file in `src/songs/` (copy an existing one to start).
 It shows up in the list automatically, ordered by file name. Each song file exports:
@@ -130,6 +145,7 @@ three or four: one or two moods, then whichever sound and rhythm tags fit. Then 
 | | `half-time` | a fast tempo with the drums at half speed |
 | | `hypnotic` | repeats and slowly evolves |
 | made by | `opus-5-5-extra` | written by Claude Opus 5.5 at extra effort (all of songs 1–32) |
+| | `astra-6-2-high` | songs 33–47 |
 
 The list lives in `src/tags.js`. A tag that isn't in it still works; it shows up in an
 "other" row, so add it to the list (and here) if it's going to stay.
@@ -137,6 +153,7 @@ The list lives in `src/tags.js`. A tag that isn't in it still works; it shows up
 ## Files
 
 - `src/songs/`: the music. Start here.
+- `src/lib/arranged-song.js`: shared instruments and score playback for songs 33–47. Individual song files hold their voicings, melodies, grooves and arrangements.
 - `src/lib/music.js`: helpers for songs (drum and note grids, sections, cleanup).
 - `src/library.js`: finds the song files.
 - `src/tags.js`: the tags, in groups.
