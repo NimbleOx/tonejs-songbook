@@ -23,6 +23,9 @@
 //  160  Finale    everything open: bright pads and piano, the hook with a harmony
 //  192  Outro     the beat sinks into the rain, one last Cm9 rings out
 //
+//  The drums are a recorded kit (see src/lib/samples.js); the electric
+//  piano, pads, bass and vocal are synthesized.
+//
 //  Everything is driven by one function that runs on every 16th note
 //  (the conductor, at the bottom), so you can jump anywhere and it
 //  plays right. Slow changes are drawn as automation lanes.
@@ -38,6 +41,7 @@ import {
   sectionAt,
   steps,
 } from "../lib/music.js";
+import { kit as recordedKit, loadSamples } from "../lib/samples.js";
 
 export const info = {
   title: "Rainline",
@@ -416,6 +420,13 @@ function fillFor(section, bar) {
   return name ? FILLS[name] : null;
 }
 
+// The recordings the song plays; the player loads them before it starts.
+export const load = () => loadSamples("drums");
+
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+// ghost and toms are set against the snare, ride against the hats.
+const VOLUME = { kick: 1.5, snare: -7, ghost: 0, toms: 0, hats: -23, ride: 0, crash: -25 };
+
 export function createSong() {
   const { add, dispose } = collector();
 
@@ -453,46 +464,40 @@ export function createSong() {
   }
 
   // ── Drums ───────────────────────────────────────────────────
-  const drumHit = (pitchDecay, octaves, decay, volume) =>
-    add(new Tone.MembraneSynth({ pitchDecay, octaves, envelope: { attack: 0.001, decay, sustain: 0, release: 0.05 }, volume }))
-      .connect(drumBus);
-  const noiseHit = (decay, volume) =>
-    add(new Tone.NoiseSynth({ noise: { type: "white" }, envelope: { attack: 0.001, decay, sustain: 0, release: 0.03 }, volume }));
-
-  const kickSynth = drumHit(0.035, 6, 0.32, -8);
-  // Snare: a noise crack plus a short pitched body (the body also plays the toms in fills)
-  const snareBody = drumHit(0.015, 2, 0.12, -17);
-  const snareNoise = noiseHit(0.16, -16);
-  snareNoise.chain(add(new Tone.Filter(320, "highpass")), add(new Tone.Filter(7500, "lowpass")), drumBus);
-  // Hats: very short, high-passed
-  const hatSynth = noiseHit(0.032, -27);
-  hatSynth.chain(add(new Tone.Filter(8000, "highpass")), drumBus);
-  // Ride: longer, through a gently resonant band so it rings a little
-  const rideSynth = noiseHit(0.3, -31);
-  const rideBand = add(new Tone.Filter({ type: "bandpass", frequency: 5600, Q: 2.5 }));
-  rideSynth.chain(rideBand, add(new Tone.Filter(3500, "highpass")), drumBus);
+  const kicks = add(recordedKit("drums", { volume: VOLUME.kick }).connect(drumBus));
+  // Snare, ghost notes and the toms in fills
+  const shells = add(recordedKit("drums", { volume: VOLUME.snare, levels: { ghost: VOLUME.ghost, tom: VOLUME.toms, tomLow: VOLUME.toms } }));
+  shells.chain(add(new Tone.Filter({ type: "lowpass", frequency: 7500, rolloff: -12 })), drumBus);
+  // Hats and ride, under a lowpass so the top end stays smooth
+  const cymbals = add(recordedKit("drums", { volume: VOLUME.hats, levels: { ride: VOLUME.ride } }));
+  cymbals.chain(add(new Tone.Filter(300, "highpass")), add(new Tone.Filter({ type: "lowpass", frequency: 7500, rolloff: -12 })), drumBus);
   // Crash: outside the drum filter, so it stays bright at section changes
-  const crashSynth = noiseHit(1.8, -28);
-  const crashTone = add(new Tone.Filter(9000, "lowpass"));
-  crashSynth.chain(add(new Tone.Filter(2800, "highpass")), crashTone, out);
+  const crashes = add(recordedKit("drums", { volume: VOLUME.crash }));
+  const crashTone = add(new Tone.Filter({ type: "lowpass", frequency: 8000, rolloff: -12 }));
+  crashes.chain(add(new Tone.Filter(300, "highpass")), crashTone, out);
   crashTone.connect(toReverb(0.35));
 
   const kick = (time, velocity = 1, pump = false) => {
-    kickSynth.triggerAttackRelease("G1", 0.28, time, velocity);
+    kicks.play("kick", time, velocity);
     duck(bassBus.gain, time, 1 - 0.78 * velocity, 0.17);
     if (pump) duck(keysBus.gain, time, 0.72, 0.22);
   };
+  // `pitch` tunes the drum (G3 is as recorded). A fill with little snare
+  // `noise` is played on the toms: the rack tom, then the floor tom
+  // for the low notes.
   const snare = (time, velocity = 1, pitch = "G3", noise = 1) => {
-    snareNoise.triggerAttackRelease(0.16, time, velocity * noise);
-    snareBody.triggerAttackRelease(pitch, 0.12, time, velocity);
+    const semitones = Tone.Frequency(pitch).toMidi() - 55;
+    if (noise < 0.6) {
+      const low = semitones < -4;
+      shells.play(low ? "tomLow" : "tom", time, velocity, { rate: 2 ** ((semitones + (low ? 7 : 0)) / 12) });
+    } else {
+      shells.play(velocity < 0.3 ? "ghost" : "snare", time, velocity, { rate: 2 ** (semitones / 12) });
+    }
     if (velocity > 0.6) duck(bassBus.gain, time, 0.6, 0.12);
   };
-  const hat = (time, velocity, open = false) => {
-    hatSynth.envelope.decay = open ? 0.13 : 0.032;
-    hatSynth.triggerAttackRelease(open ? 0.13 : 0.03, time, velocity);
-  };
-  const ride = (time, velocity) => rideSynth.triggerAttackRelease(0.3, time, velocity);
-  const crash = (time, velocity) => crashSynth.triggerAttackRelease(1.8, time, velocity);
+  const hat = (time, velocity, open = false) => cymbals.play(open ? "hatOpen" : "hat", time, velocity);
+  const ride = (time, velocity) => cymbals.play("ride", time, velocity);
+  const crash = (time, velocity) => crashes.play("crash", time, velocity);
 
   function playFill(fill, time, step, amount) {
     if (fill.triplet) {
