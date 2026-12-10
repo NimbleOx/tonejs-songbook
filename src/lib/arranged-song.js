@@ -1,7 +1,7 @@
 // Instruments and score playback for composed, finite songs. All musical choices
 // (voicings, melodies, bass rhythms and section orchestration) live in the scores.
 import * as Tone from "tone";
-import { collector, everyStep, hit, lineAt, sectionAt, steps } from "./music.js";
+import { collector, everyStep, hit, label, lineAt, sectionAt, steps } from "./music.js";
 import { roomImpulse } from "./room.js";
 import { kit, loadSamples, sampler } from "./samples.js";
 
@@ -108,7 +108,7 @@ function instruments(options) {
   const voices = {};
   for (const [part, pan] of [["chords", -.18], ["lead", .08], ["accent", .32], ["pad", -.08]]) {
     const p = presetOf(options, part);
-    const synth = add(makeVoice(p, p.volume + (options[`${part}Volume`] ?? (part === "accent" ? -3 : 0))));
+    const synth = add(label(makeVoice(p, p.volume + (options[`${part}Volume`] ?? (part === "accent" ? -3 : 0))), part));
     const filter = add(new Tone.Filter({ frequency: p.cutoff, type: "lowpass", Q: .6, rolloff: -12 }));
     const panner = add(new Tone.Panner(pan));
     synth.chain(filter, panner, out);
@@ -122,18 +122,18 @@ function instruments(options) {
     // A preset plays the bass line (a piano's left hand, say). Here bassVolume
     // adjusts the preset's volume, like leadVolume does for the lead.
     const p = presetOf(options, "bass");
-    const synth = add(makeVoice(p, p.volume + (options.bassVolume ?? 0)));
+    const synth = add(label(makeVoice(p, p.volume + (options.bassVolume ?? 0)), "bass"));
     const panner = add(new Tone.Panner(-.25));
     synth.chain(add(new Tone.Filter({ frequency: Math.min(p.cutoff, 5500), type: "lowpass", Q: .6, rolloff: -12 })), panner, bassGain);
     send(panner, room, .3);
     voices.bass = { synth, played: Boolean(p.samples || p.played) };
   } else {
-    voices.bass = { synth: add(new Tone.MonoSynth({
+    voices.bass = { synth: add(label(new Tone.MonoSynth({
       oscillator: { type: options.bassWave ?? "triangle" },
       filter: { type: "lowpass", Q: options.bassResonance ?? .6, rolloff: -24 },
       filterEnvelope: { attack: .005, decay: .15, sustain: .25, release: .12, baseFrequency: 140, octaves: 2, ...options.bassFilterEnvelope },
       envelope: { attack: .008, decay: .22, sustain: .45, release: .14 }, volume: options.bassVolume ?? -15,
-    }).connect(bassGain)) };
+    }).connect(bassGain), "bass")) };
   }
   const recorded = kitOf(options);
   const level = (part) => options[`${part}Volume`] ?? (recorded ? KIT_VOLUME : SYNTH_VOLUME)[part];
@@ -166,6 +166,7 @@ function instruments(options) {
     const tom = add(new Tone.MembraneSynth({ pitchDecay: .04, octaves: 2,
       envelope: { attack: .003, decay: .18, sustain: 0, release: .04 }, volume: level("tom"),
     }).connect(out));
+    for (const [name, drum] of Object.entries({ kick, snare, hat, rim, tom })) label(drum, name);
     drums.kick = (time, velocity) => kick.triggerAttackRelease("C1", .1, time, velocity);
     drums.snare = (time, velocity) => snare.triggerAttackRelease(.06, time, velocity);
     drums.hat = (time, velocity) => hat.triggerAttackRelease(.02, time, velocity);

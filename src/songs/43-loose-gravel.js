@@ -22,7 +22,7 @@ export const info = {
 };
 
 const rest = ". . . . | . . . . | . . . . | . . . .";
-const score = {
+export const score = {
   sound: { chords: "felt", lead: "glass", accent: "mallet", bassWave: "sine",
     bassVolume: -9, padVolume: -3, kickVolume: -11, snareVolume: -12, room: .57, echo: .65, delay: "8n.", feedback: .34 },
   harmony: {

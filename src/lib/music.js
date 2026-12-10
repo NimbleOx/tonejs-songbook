@@ -12,11 +12,51 @@ import * as Tone from "tone";
  */
 export function collector() {
   const nodes = [];
-  return {
-    add: (node) => (nodes.push(node), node),
-    dispose: () => nodes.forEach((node) => node.dispose()),
-  };
+  const add = (node) => (nodes.push(node), node);
+  // add.named("kick")(node) also names the node, for the track view. Songs don't
+  // write this themselves: it's written in as a song file is loaded (see
+  // nameInstruments in vite.config.js).
+  add.named = (name) => (node) => add(naming ? label(node, name) : node);
+  return { add, dispose: () => nodes.forEach((node) => node.dispose()) };
 }
+
+// What each instrument is called in the track view
+const names = new WeakMap();
+let naming = false;
+/** Names an instrument for the track view, and returns it. */
+export function label(node, name) {
+  if (node && typeof node === "object") names.set(node, name);
+  return node;
+}
+/** Builds a song (or anything) with its instruments taking their variables' names. */
+export function whileNaming(build) {
+  naming = true;
+  try {
+    return build();
+  } finally {
+    naming = false;
+  }
+}
+
+// `const lead = something` in a song file passes through here (see vite.config.js)
+// and names what it's given: an instrument, or the instruments in a list or a
+// plain object, one level down.
+const isInstrument = (value) =>
+  value !== null && typeof value === "object" &&
+  (typeof value.triggerAttackRelease === "function" || typeof value.triggerAttack === "function");
+globalThis.__named = new Proxy({}, {
+  set(_, name, value) {
+    if (!naming || value === null || typeof value !== "object") return true;
+    if (isInstrument(value)) names.set(value, name);
+    else if (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype) {
+      for (const inner of Object.values(value)) if (isInstrument(inner)) names.set(inner, name);
+    }
+    return true;
+  },
+});
+
+/** The name an instrument was given, if any. */
+export const nameOf = (node) => names.get(node);
 
 // Patterns are strings with one character per 16th note. Spaces and | are
 // ignored, so "x... x... x... x..." reads as four beats.

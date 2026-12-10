@@ -57,11 +57,42 @@
           <label>
             Volume <input id="volume" type="range" min="0" max="100" value="80" />
           </label>
+          <div class="view-toggles">
+            <button id="tracks-toggle" class="view-toggle" type="button" aria-expanded="false" aria-controls="tracks" title="Show what each instrument plays (T)">
+              Show tracks
+            </button>
+            <button id="code-toggle" class="view-toggle" type="button" aria-expanded="false" aria-controls="code" title="Show the song's code (C)">
+              Show code
+            </button>
+          </div>
         </div>
+
+        <section id="tracks" class="tracks" aria-label="The song's tracks" hidden>
+          <div class="tracks-body">
+            <div id="tracks-names" class="tracks-names"></div>
+            <div id="tracks-chart" class="tracks-chart">
+              <canvas id="tracks-canvas" aria-hidden="true"></canvas>
+              <div id="tracks-playhead" class="playhead" hidden></div>
+            </div>
+          </div>
+          <p id="tracks-note" class="hint" aria-live="polite"></p>
+        </section>
+
+        <section id="code" class="code" aria-label="The song's code" hidden>
+          <div class="code-bar">
+            <div id="code-files" class="code-files" role="tablist" aria-label="Files"></div>
+            <select id="code-jump" aria-label="Jump to a part of the file"></select>
+            <label class="code-follow" title="Scroll the code to what's playing">
+              <input id="code-follow" type="checkbox" /> Follow
+            </label>
+          </div>
+          <pre id="code-source" class="code-source" tabindex="0"></pre>
+          <p id="code-note" class="hint"></p>
+        </section>
 
         <p class="hint">
           Space plays and stops · ← → jump between sections · Shift ← → change song ·
-          / searches · V changes the picture · Stop returns to where you started ·
+          / searches · V changes the picture · T shows the tracks · C the code · Stop returns to where you started ·
           Save a song file to hear your changes live
         </p>
       </main>

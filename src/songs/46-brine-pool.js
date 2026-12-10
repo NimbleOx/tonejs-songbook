@@ -22,7 +22,7 @@ const undertow = [
   "C2 - - G1 | - - . . | Bb1 - - - | . . C2 -",
   "D2 - - - | A1 - - . | . C2 - - | F#1 - . .",
 ];
-const score = {
+export const score = {
   sound: { chords: "organ", lead: "glass", accent: "pluck", bassWave: "sine", bassVolume: -7,
     kickVolume: -15, chordEcho: .95, delay: "8n.", feedback: .57, echo: .45, room: .82 },
   harmony: {

@@ -76,7 +76,9 @@ export function sampler(name, options = {}) {
     (layer) => new Map(Object.entries(layer.notes).map(([note, file]) => [Tone.Frequency(note).toMidi(), buffers[file]])),
   );
   const given = Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined));
-  return new Sampled(layers, { release: entry.release ?? 0.3, ...given, volume: (given.volume ?? 0) + entry.gain });
+  const sampled = new Sampled(layers, { release: entry.release ?? 0.3, ...given, volume: (given.volume ?? 0) + entry.gain });
+  sampled.sample = name; // what the track view calls it, if the song gives it no name
+  return sampled;
 }
 
 /**
@@ -85,7 +87,7 @@ export function sampler(name, options = {}) {
  * sounds more natural than speeding one up). With several dynamics, the velocity
  * picks which recordings.
  */
-class Sampled extends Tone.ToneAudioNode {
+export class Sampled extends Tone.ToneAudioNode {
   name = "Sampled";
   input = undefined;
 
@@ -190,7 +192,7 @@ export function kit(name, options = {}) {
   return new Kit(entry, buffersOf(name), options);
 }
 
-class Kit extends Tone.ToneAudioNode {
+export class Kit extends Tone.ToneAudioNode {
   name = "Kit";
   input = undefined;
 

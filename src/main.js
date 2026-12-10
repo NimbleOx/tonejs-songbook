@@ -1,7 +1,9 @@
 // The player: song list, transport, sections and display.
 // The music lives in src/songs/; this file only plays it.
 import * as Tone from "tone";
-import { songs as initialSongs } from "./library.js";
+import { createCodeView } from "./code/view.js";
+import { createTracksView } from "./tracks/view.js";
+import * as initialLibrary from "./library.js";
 import { sectionAt } from "./lib/music.js";
 import { TAG_GROUPS, byTagOrder } from "./tags.js";
 import { VISUALIZERS, createVisuals } from "./visualizers.js";
@@ -31,6 +33,24 @@ const ui = {
   tempo: $("tempo"),
   tempoValue: $("tempo-value"),
   volume: $("volume"),
+  tracks: {
+    panel: $("tracks"),
+    toggle: $("tracks-toggle"),
+    names: $("tracks-names"),
+    chart: $("tracks-chart"),
+    canvas: $("tracks-canvas"),
+    playhead: $("tracks-playhead"),
+    note: $("tracks-note"),
+  },
+  code: {
+    panel: $("code"),
+    toggle: $("code-toggle"),
+    files: $("code-files"),
+    jump: $("code-jump"),
+    follow: $("code-follow"),
+    source: $("code-source"),
+    note: $("code-note"),
+  },
   steps: [...Array(16)].map((_, i) => {
     const el = document.createElement("span");
     if (i % 4 === 0) el.classList.add("beat");
@@ -39,7 +59,8 @@ const ui = {
   }),
 };
 
-let songs = initialSongs;
+let library = initialLibrary; // replaced when a song file is saved
+let songs = library.songs;
 let current = songs.find((s) => s.id === location.hash.slice(1)) ?? songs[0];
 let disposeSong = null;
 let builtSong = null; // the song disposeSong belongs to
@@ -55,6 +76,13 @@ let shownStep = 0; // last 16th note shown on screen
 let markedSong = null; // the song and section the visualizer last marked
 let markedSection = null;
 let audio = null; // created on the first click: browsers block sound until then
+
+const codeView = createCodeView(ui.code, {
+  sourceOf: (song) => library.sourceOf(song),
+  libSource: (name) => library.libSource(name),
+});
+
+const tracksView = createTracksView(ui.tracks, { seek: (bar) => seek(bar) });
 
 const transport = () => Tone.getTransport();
 const isPlaying = () => audio !== null && transport().state === "started";
@@ -274,6 +302,8 @@ function renderSong() {
   } else {
     ui.sections.textContent = "Loops until you stop it";
   }
+  codeView.setSong(current);
+  tracksView.setSong(current);
   showPosition(cueBar * 16, { lit: false });
 }
 
@@ -308,6 +338,8 @@ function showPosition(n, { lit = true } = {}) {
   const section = info.sections ? `${sectionAt(info, bar).name} · ` : "";
   ui.position.textContent = `${section}bar ${bar + 1}${info.length ? ` of ${info.length}` : ""}`;
   if (lit) markSection(bar);
+  codeView.show(n, lit);
+  tracksView.show(n, lit);
   ui.time.textContent = info.length
     ? `${clock(secondsFor(n, bpm))} / ${clock(secondsFor(info.length * 16, bpm))}`
     : clock(secondsFor(n, bpm));
@@ -582,7 +614,7 @@ ui.clearFilters.addEventListener("click", () => setFilters({ tags: [], search: "
 
 document.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return; // leave the browser's shortcuts alone
-  if (e.target.matches("input[type=search], input[type=text], textarea")) return; // typing
+  if (e.target.matches("input[type=search], input[type=text], textarea, select")) return; // typing
   const onSlider = e.target.matches("input[type=range]");
   if (e.code === "Space") {
     // preventDefault also stops a focused button from being "clicked" by the space bar
@@ -595,6 +627,10 @@ document.addEventListener("keydown", (e) => {
   } else if (e.key === "v" || e.key === "V") {
     const i = VISUALIZERS.findIndex((v) => v.id === visuals.mode);
     pickVisualizer(VISUALIZERS[(i + (e.shiftKey ? -1 : 1) + VISUALIZERS.length) % VISUALIZERS.length].id);
+  } else if (e.key === "t" || e.key === "T") {
+    tracksView.toggle();
+  } else if (e.key === "c" || e.key === "C") {
+    codeView.toggle();
   } else if (e.code === "ArrowRight" && !onSlider) {
     e.shiftKey ? stepSong(1) : jumpSection(1);
   } else if (e.code === "ArrowLeft" && !onSlider) {
@@ -617,6 +653,7 @@ if (import.meta.hot) {
   import.meta.hot.accept("./library.js", (mod) => {
     if (!mod) return;
     const previous = current;
+    library = mod;
     songs = mod.songs;
     const updated = songs.find((s) => s.id === previous?.id);
     if (!updated) {
