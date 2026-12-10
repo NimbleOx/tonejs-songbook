@@ -14,9 +14,9 @@
 //  filters) and opens the echo sends for any hit marked as a throw.
 //
 //  The drums and the guitar chops are recordings, and a recorded
-//  harmonium (a cousin of the melodica: both are blown reeds) plays the
-//  tune (see src/lib/samples.js). The bass, organ and siren are
-//  synthesized.
+//  chromatic harmonica (a free reed, like the melodica) plays the tune
+//  with the player's own vibrato (see src/lib/samples.js). The bass,
+//  organ and siren are synthesized.
 //
 //  Form (bars):
 //     0  Intro     echoing chops and organ, a melodica teaser, drums
@@ -434,11 +434,11 @@ function arrange(section, bar) {
 }
 
 // The recordings the song plays; the player loads them before it starts.
-export const load = () => Promise.all(["drums", "guitar-acoustic", "harmonium"].map(loadSamples));
+export const load = () => Promise.all(["drums", "guitar-acoustic", "harmonica"].map(loadSamples));
 
 // Levels in dB of the recorded instruments: the first place to look when balancing.
 // rim, toms and crash are set against the rest of their kit.
-const VOLUME = { kick: 1, snare: -8.5, rim: 0, toms: 0, hats: -23, crash: 0, chops: -16.5, melodica: -1.5 };
+const VOLUME = { kick: 1, snare: -8.5, rim: 0, toms: 0, hats: -23, crash: 0, chops: -16.5, melodica: 1.5 };
 
 export function createSong() {
   const { add, dispose } = collector();
@@ -563,24 +563,15 @@ export function createSong() {
   const organ = channel({ spring: 0.1 });
   organSynth.chain(organFilter, organ.input);
 
-  // ── Melodica: a harmonium with a breathy attack and vibrato ──
-  const lead = add(sampler("harmonium", { attack: 0.03, release: 0.12, volume: VOLUME.melodica }));
-  const vibrato = add(new Tone.Vibrato({ frequency: 5.4, depth: 0.03 }));
+  // ── Melodica: a chromatic harmonica, another free reed. The recording
+  // carries its own breath and vibrato, so it only gets the dub's dark tone.
+  const lead = add(sampler("harmonica", { attack: 0.02, release: 0.12, volume: VOLUME.melodica }));
   const melody = channel({ spring: 0.3 });
   lead.chain(
     add(new Tone.Filter(260, "highpass")),
-    add(new Tone.Filter({ type: "lowpass", frequency: 2300, Q: 2 })), // a little nasal, like a reed
-    vibrato,
+    add(new Tone.Filter({ type: "lowpass", frequency: 2800, Q: 0.7 })),
     melody.input,
   );
-  // Air through the reeds: a puff of filtered noise with every note
-  const breath = add(
-    new Tone.NoiseSynth({
-      noise: { type: "pink" }, volume: -30,
-      envelope: { attack: 0.008, decay: 0.12, sustain: 0.2, release: 0.1 },
-    }),
-  );
-  breath.chain(add(new Tone.Filter({ type: "bandpass", frequency: 1700, Q: 0.9 })), melody.input);
 
   // ── Dub siren: a triangle whose pitch swoops, drenched in echo ──
   const siren = add(
@@ -640,12 +631,6 @@ export function createSong() {
     lead.triggerAttackRelease(name, duration, time, 0.8);
     const below = harmony && sixthBelow(name);
     if (below) lead.triggerAttackRelease(below, duration, time, 0.45);
-    breath.triggerAttackRelease(duration, time, 0.8);
-    // Vibrato creeps in on longer notes, like a player leaning into them
-    const depth = vibrato.depth;
-    depth.cancelAndHoldAtTime(time);
-    depth.linearRampToValueAtTime(0.03, time + 0.03);
-    depth.linearRampToValueAtTime(length >= 4 ? 0.16 : 0.06, time + Math.min(duration, 0.6));
   }
 
   function sirenSwoop(time, kind) {
