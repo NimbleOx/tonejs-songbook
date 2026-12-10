@@ -10,6 +10,8 @@ npm run dev
 
 Open the URL it prints (usually http://localhost:5173), pick a song and press **Play**.
 Edit its file in `src/songs/` and save: the new version takes over without stopping playback.
+The **Magenta** page (`/magenta/`) writes whole songs with machine learning, in eight styles: see
+[The Magenta page](#the-magenta-page).
 
 ## Songs
 
@@ -230,6 +232,141 @@ three or four: one or two moods, then whichever sound and rhythm tags fit. Then 
 The list lives in `src/tags.js`. A tag that isn't in it still works; it shows up in an
 "other" row, so add it to the list (and here) if it's going to stay.
 
+## The Magenta page
+
+The second page, `/magenta/`, writes a whole song from one number, in one of eight styles.
+Google's [Magenta](https://magenta.tensorflow.org/) writes the themes, and the style's
+rules shape them and arrange the song around them. The same style and number always make
+the same song, so the address (`/magenta/?style=house&song=1234`) is a link back to it.
+Press N for a new song, S for the next style.
+
+| Style | Tempo | Form | What makes it |
+| --- | --- | --- | --- |
+| Techno | 124-132 | club | Four on the floor, a rolling off-beat bass, a short saw hook through an echo, dark pads at the peak |
+| House | 118-124 | club | A swung four on the floor, rootless ninth-chord stabs in a rhythm of their own, a round bass that follows the chords, a piano hook |
+| Drum & Bass | 170-176 | club | Magenta's breakbeat over a two-step kick and snare, a reese bass (detuned saws over a sine sub), FM bells, wide pads |
+| Lo-fi Hip-hop | 78-90 | song | A swung boom-bap, piano ninth chords changing every bar, a soft plucked bass that follows them, a vibraphone melody, a little tape darkness |
+| Synthwave | 100-118 | song | Kicks on 1 and 3, a gated-reverb snare, straight eighth hats, an eighth-note bass pulse in the choruses, chorused pads, a vibrato saw lead, big tom fills |
+| Hip-hop | 86-96 | song | A hard boom-bap on a recorded kit cut from a breakbeat, trumpet stabs, a dark piano melody, an electric bass following the chords, three verses |
+| Rock | 112-136 | song | A recorded kit with the kick on 1 and 3, overdriven power chords double-tracked left and right, a lead guitar on the melody, bass eighths in the choruses, a guitar solo |
+| Jazz | 118-140 | song | Swung eighths, a walking upright bass the rules write, rootless piano voicings comped in swing rhythms, a saxophone on the melody, a ride cymbal keeping time; head, solo, head |
+
+Magenta's [MusicVAE](https://magenta.withgoogle.com/music-vae) models learned to squeeze a
+two-bar pattern into a point in a space of 256 numbers, and back. Any point decodes to a
+pattern, and nearby points to similar ones. For each part (drums, bass line, hook), the song
+number picks the points, and Magenta writes:
+
+- **Theme A**: the best of four ideas, by the style's taste (a breakbeat for drum & bass,
+  a steady kick and hats for techno).
+- **A, varied**: a point close to A.
+- **Theme B**: a point further from A, related but different.
+- **B, varied**: a point close to B.
+- **A morph from A to B**: three points on the line between them.
+
+Two models run in the browser: `drums_2bar_lokl_small` for the drums, and `mel_2bar_small`,
+which writes both the bass line and the hook. They're about 18 MB each, downloaded from
+Google's storage the first time you press Play. Writing a song's themes then takes about
+two seconds.
+
+The electronic styles play on synths, like the songs. The others play recorded instruments
+(`src/magenta/samples.js`), downloaded the first time a song needs them, 1-5 MB a style:
+
+- **Piano** (house, lo-fi, hip-hop, jazz): the Salamander Grand Piano by Alexander Holm
+  (CC BY 3.0), as Tone.js hosts it, a note every minor third.
+- **Drum kits** (hip-hop, rock, jazz): Tone.js's `acoustic-kit` and `breakbeat13` kits, one
+  hit of each drum: kick, snare, hi-hat and three toms. The cymbals and open hats are still
+  synthesized (jazz's ride is a metallic FM synth).
+- **Electric guitar, electric bass, upright bass, saxophone, trumpet**: Nicholaus Brosowsky's
+  [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) (samples CC BY 3.0),
+  a note every three or four semitones. Rock's guitars go through an overdrive and a
+  speaker-like low-pass; its chords are double-tracked, left and right 17 ms apart.
+
+**Forms.** `src/magenta/arrange.js` holds two kinds of song, which each style tunes (which
+drums come in when, how loud the chords are, how the bass plays):
+
+| Club section | What happens |
+| --- | --- |
+| Intro | The drums come in one by one, muffled and opening up |
+| Groove | The full kit and theme A's bass line; the hook teases, muffled |
+| Drop | Everything, on theme A |
+| Breakdown | The drums stop, chords swell, the bass holds their roots, and the hook morphs from A into B |
+| Build | The kick returns muffled, the drums morph into B, a roll speeds up, a noise riser climbs, then half a beat of silence |
+| Peak, Drop 2 | Everything on theme B; the hook doubles an octave up halfway |
+| Break, Final | Sometimes: drums alone, swept down and up, then a last drop trading A and B |
+| Outro | Back to A, stripped to the kick and hats, closing up and fading |
+
+| Song section | What happens |
+| --- | --- |
+| Intro | Chords first, the drums coming in muffled |
+| Verse | Theme A; the melody joins partway through the first verse |
+| Chorus | Theme B, everything up; the last one doubles the melody an octave up |
+| Bridge | The drums thin out, chords swell, the bass holds the roots (rock and jazz keep going: their solo), the melody morphs from A into B |
+| Outro | Chords and a last look at theme A, the drums closing up, fading |
+
+Within each 8 bars a theme plays as written, with its variation in some loops (the drums
+and bass at the end of the phrase, the hook every other loop), and a fill ends the
+phrase, chosen from the style's own (synthwave's big tom fills, lo-fi's gaps).
+
+**Rules.** Magenta's models learned mostly from pop and rock MIDI files, so each style in
+`src/magenta/styles/` shapes what they write. Some examples:
+
+- **Drums**: techno and house put the kick on every beat and claps on 2 and 4; drum & bass
+  lays a two-step kick and snare under Magenta's break and keeps its other kicks for the
+  broken feel; lo-fi keeps Magenta's kicks and turns its other snares into rim clicks;
+  synthwave plays straight eighths on the hat.
+- **Bass**: moved into the key and the style's register. Techno and house move it out of
+  the kick's way; house, lo-fi and synthwave move it along with the chords (a diatonic
+  transposition of the riff onto each chord); synthwave's choruses replace it with an
+  eighth-note pulse on the roots; rock's choruses play eighths on the roots; jazz's bass is
+  written by the rules alone, a walking line (the root on 1, notes of the scale above it,
+  and on 4 a step into the next chord's root).
+- **Hook**: moved into the key and the style's register, with the style's note lengths.
+- **Chords**: written by the rules alone, from the scale (Magenta's melody model doesn't
+  do chords), in the style's voicing: sevenths for techno, rootless ninths for house,
+  ninths for lo-fi, triads with a doubled root for synthwave, triads for hip-hop's horns,
+  power chords (root, fifth, octave) for rock, rootless voicings (3rd, 5th, 7th, 9th) for
+  jazz. Diminished chords become the major chord a third below, and a flat ninth is left out.
+- **Chord progressions**: each song has three, from the style's lists (`chordAt()` in
+  `song.js` says which chord plays in any bar):
+  - the **main** one, for the intro, verses, grooves, first drops and outro;
+  - the **lift**, for choruses, peaks and theme-B drops: the main one started from its
+    third chord, or another of the style's (a final drop that trades A and B trades
+    the two progressions too);
+  - the **bridge**'s, for breakdowns, bridges and rock's solo, heading for the dominant
+    to lead back in (jazz solos over the head's changes instead).
+
+  Within a section, in about 60% of songs every second pass swaps the third chord for its
+  relative (the chord a third below, sharing two of its notes: vi for I, ii for IV), and
+  the last pass before a new section turns around on the dominant (V, or IV where V is
+  already there) to lead into it. A changed chord is never diminished, nor the same as
+  the chord next to it. The Chords card shows the pass that's playing, with changed
+  chords underlined.
+- **Swing**: house and hip-hop a little, lo-fi a lot (Tone's transport swing on 16ths);
+  jazz swings its eighths to a triplet feel, and moves Magenta's melody onto them. Every
+  style but techno and synthwave also varies its velocities slightly, as a player would.
+
+The grids show what each part is playing right now and who wrote it: teal for Magenta,
+orange for the rules, outlines for what Magenta wrote and the rules left out (and, on the
+drums, for drums that are resting). Press R to switch the rules off and hear Magenta's
+patterns as written. Change the key or tempo and the address keeps them; Wildness (how far
+Magenta's themes stray) applies to the next new song.
+
+Things to know about Magenta:
+
+- `@magenta/music` hasn't had a release since 2022. It still works, but it brings its own
+  older Tone.js (14) and TensorFlow.js (2.8). The page imports only the model code
+  (`@magenta/music/esm/music_vae.js`), so Magenta's Tone never loads, and the songs page
+  doesn't load Magenta at all.
+- The first run of a model at each batch size compiles GPU shaders and can freeze the page
+  for a couple of seconds. `load()` in `src/magenta/models.js` runs every batch size the page
+  uses once while loading, so it never happens mid-song.
+- Decoding a point without a temperature always gives the same pattern, which is what
+  lets a number stand for a song. (Magenta's own `sample()` is random every time.)
+- Magenta's `logging.setVerbosity()` does nothing, so its "Initialized model" lines stay in
+  the console.
+- `npm audit` flags Magenta's old dependencies (protobufjs 6, and some browserify tools it
+  only uses for audio resampling). The page only feeds them patterns Magenta wrote itself.
+
 ## Files
 
 - `src/songs/`: the music. Start here.
@@ -242,6 +379,12 @@ The list lives in `src/tags.js`. A tag that isn't in it still works; it shows up
 - `src/main.js`: the player (song list, transport, sections, live reload).
 - `src/visualizers.js`: the pictures above the transport (Bars, Scope, Waterfall, Halo).
 - `index.html` and `src/style.css`: the page.
+- `magenta/index.html` and `src/magenta/`: the Magenta page. `models.js` loads the models
+  and asks them for patterns, `random.js` turns a song number into repeatable randomness,
+  `song.js` plans a song and works out its mix, `arrange.js` holds the two song forms,
+  `styles/` the eight styles, `rules.js` the rules they share, `rig.js` the instruments,
+  `samples.js` the recorded instruments, `engine.js` plays the arrangement, and `main.js` runs the page.
+- `vite.config.js`: tells the build about both pages.
 
 ## Two ways to write a song
 

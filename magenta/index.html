@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Magenta · warrick.band</title>
+    <meta
+      name="description"
+      content="Whole songs written in your browser, from techno and drum &amp; bass to hip-hop, rock and jazz: Google's Magenta writes the themes, each style's rules arrange them."
+    />
+  </head>
+  <body>
+    <div class="app">
+      <header class="site-header">
+        <a class="brand" href="/">warrick<span>.band</span></a>
+        <nav class="site-nav" aria-label="Pages">
+          <a href="/">Tone.js</a>
+          <a href="/magenta/" aria-current="page">Magenta</a>
+        </nav>
+      </header>
+
+      <main class="player magenta" id="player">
+        <div id="styles" class="style-picker" role="group" aria-label="Style"></div>
+
+        <header>
+          <p id="kicker" class="kicker">Magenta</p>
+          <h1 id="title">Machine Music</h1>
+          <p id="description"></p>
+          <p id="details" class="details"></p>
+        </header>
+
+        <div class="visual">
+          <canvas id="visualizer" aria-hidden="true"></canvas>
+          <div id="visualizer-picker" class="visualizer-picker" role="group" aria-label="Visualizer"></div>
+        </div>
+
+        <div id="sections"></div>
+
+        <div class="transport">
+          <div class="buttons">
+            <button id="play" type="button">Play</button>
+            <button id="new-song" class="new-song" type="button" title="A new song (N)">New song</button>
+          </div>
+          <div class="readout">
+            <span id="time">0:00</span>
+            <span id="position"></span>
+          </div>
+          <div class="switches" role="group" aria-label="Modes">
+            <button id="rules" class="switch" type="button" aria-pressed="true" title="The style's rules (R)">
+              Style rules
+            </button>
+          </div>
+        </div>
+
+        <p id="status" class="status" aria-live="polite">
+          The first Play downloads Magenta's two models from Google (about 36 MB).
+        </p>
+
+        <div id="parts" class="parts"></div>
+
+        <p class="legend">
+          <span><i class="swatch magenta"></i>Magenta wrote it</span>
+          <span><i class="swatch rule"></i>the rules added or moved it</span>
+          <span><i class="swatch dropped"></i>Magenta wrote it, the rules left it out</span>
+        </p>
+
+        <div class="controls">
+          <label>
+            Tempo <input id="tempo" type="range" min="70" max="180" step="1" value="128" />
+            <span id="tempo-value" class="value">128</span> bpm
+          </label>
+          <label>
+            Key
+            <select id="key-root"></select>
+            <select id="key-scale"></select>
+          </label>
+          <label title="How adventurous Magenta's themes are. Changes the next new song.">
+            Wildness <input id="wildness" type="range" min="0.5" max="1.5" step="0.1" value="1" />
+            <span id="wildness-value" class="value">1.0</span>
+          </label>
+          <label>
+            Volume <input id="volume" type="range" min="0" max="100" value="80" />
+          </label>
+        </div>
+
+        <p class="hint">
+          Space plays and stops · ← → jump between sections · N writes a new song · S changes the
+          style · R switches the rules off, to hear Magenta's patterns as written · V changes the
+          picture · the address keeps the song's style, number, key and tempo, so a link brings it back
+        </p>
+      </main>
+
+      <section class="about" aria-labelledby="about-heading">
+        <h2 id="about-heading">How it works</h2>
+        <p>
+          <a href="https://magenta.withgoogle.com/music-vae" target="_blank" rel="noopener">MusicVAE</a>,
+          from Google's Magenta project, learned from a large collection of MIDI files to squeeze a
+          two-bar pattern down to a point in a space of 256 numbers, and back again. Any point turns
+          back into a pattern, and nearby points into similar ones. The page runs two of these models
+          in your browser: one for drums, and one for melodies that writes both the bass line and
+          the hook.
+        </p>
+        <p>
+          For each part, Magenta writes a theme (<b>A</b>) and a variation on it, then a second theme
+          from a point further away (<b>B</b>, related but different) and a variation on that. It also
+          walks the line between A and B, which gives a morph in three steps. The song uses all of
+          them: theme A first (the first drop, or the verses), the morph through the breakdown or
+          bridge, and theme B at the height of the song (the peak, or the choruses).
+        </p>
+        <p>
+          The models learned mostly from pop and rock MIDI files, so each style's rules shape what
+          they write to suit it. In techno that's the kick on every beat, claps on 2 and 4 and the
+          bass out of the kick's way; in drum &amp; bass, a two-step kick and snare under Magenta's
+          breakbeat; in rock, the kick on 1 and 3 and eighths on the hat; in jazz, the ride keeping
+          time and Magenta's melody moved onto swung eighths. The rules also write what Magenta
+          can't: the chords (a main progression, a lift for the choruses and peaks, and another
+          for the bridge, with the changes a band makes as it goes, like a turnaround into each
+          new section) and the rhythm they're played in, a walking bass for jazz, the fills
+          at the end of each phrase, the rolls and risers in the builds, and when each part comes
+          in and drops out.
+        </p>
+        <p>
+          The electronic styles play on synths built with Tone.js, like the songs. Hip-hop, rock
+          and jazz play recorded instruments, downloaded the first time you play one: drum kits
+          from <a href="https://github.com/Tonejs/audio" target="_blank" rel="noopener">Tone.js's
+          audio</a>, the Salamander Grand Piano by Alexander Holm, and guitar, basses, saxophone
+          and trumpet from Nicholaus Brosowsky's
+          <a href="https://github.com/nbrosowsky/tonejs-instruments" target="_blank" rel="noopener">tonejs-instruments</a>
+          (<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>).
+        </p>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          <span class="brand-small">warrick<span>.band</span></span> · ideas from
+          <a href="https://magenta.tensorflow.org/" target="_blank" rel="noopener">Magenta</a>, played with
+          <a href="https://tonejs.github.io/" target="_blank" rel="noopener">Tone.js</a>
+        </p>
+        <a class="github" href="https://github.com/NimbleOx/warrick-band" target="_blank" rel="noopener">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"
+            />
+          </svg>
+          Source on GitHub
+        </a>
+      </footer>
+    </div>
+    <script type="module" src="/src/magenta/main.js"></script>
+  </body>
+</html>
