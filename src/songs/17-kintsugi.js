@@ -15,16 +15,20 @@
 //  D Eb G A Bb. Its two half steps (D-Eb and A-Bb) give it its
 //  bittersweet sigh.
 //
-//  The instruments (all synthesized):
+//  The instruments (the koto, shakuhachi, shō and bowl are synthesized:
+//  there are no free recordings of them; the rest are recordings, see
+//  src/lib/samples.js):
 //    koto        FM plucks that land a touch sharp and settle. A "^"
 //                after a note in a melody means the player presses the
 //                string to bend up into it from a half step below.
 //    shakuhachi  a triangle wave with a breathy noise attack; it bends
 //                into "^" notes, swells on long notes, grows a vibrato
 //                as a note is held and sags as a phrase runs out of breath
-//    taiko       a big drum (odaiko), a middle drum and rim clicks, in a room
-//    bowl, gong  inharmonic FM; a rolled-gong swell leads into arrivals
-//    strings     a slow detuned-saw pad with low strings underneath
+//    taiko       a big drum (odaiko: a concert bass drum), a middle drum
+//                (a floor tom) and rim clicks (a woodblock), in a room
+//    bowl        inharmonic FM
+//    gong        a recorded gong; a rolled-gong swell (FM) leads into arrivals
+//    strings     a string section, slowly bowed, with double basses underneath
 //    shō         a high reed cluster: the gold
 //
 //  The theme is four two-bar pieces (THEME.a to THEME.d below).
@@ -50,6 +54,7 @@
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { automation, collector, everyStep, hit, lineAt, sectionAt, steps } from "../lib/music.js";
+import { kit, loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Kintsugi",
@@ -74,6 +79,10 @@ export const info = {
     { name: "Outro", start: 60, type: "outro", every: 2, chords: ["D", "D", "Eb/D", "D", "D"] },
   ],
 };
+
+// The recordings the song plays; the player loads them before it starts.
+export const load = () =>
+  Promise.all(["strings", "contrabass", "orchestral-percussion", "drums", "hand-percussion"].map(loadSamples));
 
 // ── Harmony ──────────────────────────────────────────────────
 // Every chord is built only from the scale (D Eb G A Bb).
@@ -206,6 +215,9 @@ const CRESCENDO = [...Array(32)].map((_, i) => (i === 0 ? 0 : 10 ** (2.4 * (i / 
 
 // ── Automation ───────────────────────────────────────────────
 // [bar, value] points; the conductor reads these on every 16th note.
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+const VOLUME = { strings: -11.5, bass: -5, odaiko: -1, nagado: -7, ka: -32, gong: -13.5 };
+
 // Strings: they swell up after the bowl breaks (bar 2) to hold the
 // silence, and carry the weight in Gold
 const STRINGS_LEVEL = automation([
@@ -213,7 +225,7 @@ const STRINGS_LEVEL = automation([
   [32, 1.5], [47, 1.5], [48, 1.2], [60, 1.15], [66, 1.1], [70, 0.6],
 ]);
 const STRINGS_CUTOFF = automation(
-  [[0, 1000], [2, 1000], [3, 1600], [5, 1100], [12, 1300], [16, 1200], [30, 2200], [32, 4200], [47, 4600], [48, 2000], [60, 1400], [70, 500]],
+  [[0, 2000], [2, 2000], [3, 2800], [5, 2200], [12, 2400], [16, 2300], [30, 3200], [32, 5000], [47, 5500], [48, 3000], [60, 2400], [70, 1200]],
   { exponential: true },
 );
 const BASS_LEVEL = automation([[0, 0.8], [31.9, 0.8], [32, 1.15], [47.9, 1.15], [48, 0.85], [64, 0.8], [70, 0.4]]);
@@ -328,29 +340,20 @@ export function createSong() {
   const chorus = add(new Tone.Chorus({ frequency: 0.3, delayTime: 4, depth: 0.5, spread: 180, wet: 0.45 }).start());
   chorus.connect(out);
 
-  // ── Strings: a slow pad, and low strings on the root ─────────
-  const stringsFilter = add(new Tone.Filter({ type: "lowpass", frequency: 650, rolloff: -24 }));
+  // ── Strings: a slow pad, and double basses on the root. The pad bows
+  //    in slowly, except in Gold, where it comes in more quickly. ────
+  const stringsFilter = add(new Tone.Filter({ type: "lowpass", frequency: 2000, rolloff: -12 }));
   const stringsGain = add(new Tone.Gain(0));
-  const strings = add(
-    new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: "fatsawtooth", count: 3, spread: 18 },
-      envelope: { attack: 1.6, decay: 1, sustain: 0.8, release: 3, releaseCurve: RING },
-      volume: -17,
-    }),
-  );
-  strings.maxPolyphony = 16; // two chords overlap at each change (long release), plus headroom
-  strings.chain(stringsFilter, stringsGain, chorus);
+  const slowStrings = add(sampler("strings", { attack: 1.6, release: 3, volume: VOLUME.strings }));
+  const quickStrings = add(sampler("strings", { attack: 0.45, release: 3, volume: VOLUME.strings }));
+  slowStrings.connect(stringsFilter);
+  quickStrings.connect(stringsFilter);
+  stringsFilter.chain(stringsGain, chorus);
   stringsGain.connect(toHall(0.55));
 
   const bassGain = add(new Tone.Gain(0));
-  const bass = add(
-    new Tone.Synth({
-      oscillator: { type: "sawtooth" },
-      envelope: { attack: 0.8, decay: 0.5, sustain: 0.9, release: 2.5 },
-      volume: -16,
-    }),
-  );
-  bass.chain(add(new Tone.Filter({ type: "lowpass", frequency: 360, rolloff: -24 })), bassGain, out);
+  const bass = add(sampler("contrabass", { attack: 0.8, release: 2.5, volume: VOLUME.bass }));
+  bass.chain(add(new Tone.Filter({ type: "lowpass", frequency: 1200, rolloff: -12 })), bassGain, out);
   bassGain.connect(toHall(0.15));
 
   // ── Shō: a high cluster of reedy tones (bright partials, filtered) ─
@@ -426,32 +429,9 @@ export function createSong() {
   taikoGain.connect(add(new Tone.Gain(0.5).connect(room)));
   taikoGain.connect(toHall(0.12));
 
-  const odaiko = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.09,
-      octaves: 2.6,
-      oscillator: { type: "sine" },
-      envelope: { attack: 0.006, decay: 4, sustain: 0, release: 0.5 }, // a soft-edged hit, then a long boom
-      volume: -11,
-    }).connect(taikoTone),
-  );
-  const nagado = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.035,
-      octaves: 2,
-      oscillator: { type: "sine" },
-      envelope: { attack: 0.004, decay: 1, sustain: 0, release: 0.2 },
-      volume: -16,
-    }).connect(taikoTone),
-  );
-  const ka = add(
-    new Tone.NoiseSynth({
-      noise: { type: "pink" },
-      envelope: { attack: 0.001, decay: 0.03, sustain: 0, release: 0.02 },
-      volume: -18,
-    }),
-  );
-  ka.chain(add(new Tone.Filter({ type: "bandpass", frequency: 2200, Q: 2 })), taikoTone);
+  const odaiko = add(kit("orchestral-percussion", { levels: { bassDrum: VOLUME.odaiko } }).connect(taikoTone));
+  const nagado = add(kit("drums", { levels: { tomLow: VOLUME.nagado } }).connect(taikoTone));
+  const ka = add(kit("hand-percussion", { levels: { woodblock: VOLUME.ka } }).connect(taikoTone));
 
   // ── Bowl and gong: inharmonic FM (the partials don't line up the
   //    way a string's do, which is what makes them sound like metal) ─
@@ -472,20 +452,8 @@ export function createSong() {
   bowl.chain(bowlTone, out);
   bowlTone.connect(toHall(0.6));
 
-  const gong = add(
-    new Tone.PolySynth(Tone.FMSynth, {
-      harmonicity: 1.41,
-      modulationIndex: 10,
-      oscillator: { type: "sine" },
-      modulation: { type: "sine" },
-      envelope: { attack: 0.03, decay: 1.5, sustain: 0.4, release: 12, releaseCurve: RING }, // a soft-mallet strike
-      // the brightness blooms just after the strike, like a real gong
-      modulationEnvelope: { attack: 0.4, decay: 3, sustain: 0.3, release: 12, releaseCurve: RING },
-      volume: -17,
-    }),
-  );
-  gong.maxPolyphony = 8;
-  const gongTone = add(new Tone.Filter({ type: "lowpass", frequency: 2800, rolloff: -12 }));
+  const gong = add(kit("orchestral-percussion", { levels: { gong: VOLUME.gong } }));
+  const gongTone = add(new Tone.Filter({ type: "lowpass", frequency: 4000, rolloff: -12 }));
   gong.chain(add(new Tone.Filter(50, "highpass")), gongTone, out);
   gongTone.connect(toHall(0.5));
 
@@ -672,7 +640,7 @@ export function createSong() {
   }
   // Rin: a small, high temple bell (the same bowl, higher)
   const rin = (time, note, velocity) => bowl.triggerAttackRelease(hz(note), 0.3, time, velocity);
-  const gongStrike = (time, velocity) => gong.triggerAttackRelease([hz("D2"), hz("D2") * 1.47], 1, time, velocity);
+  const gongStrike = (time, velocity) => gong.play("gong", time, velocity);
 
   // The rolled gong rises to its peak a 16th before the downbeat and lets
   // go, so it doesn't pile up on the drum and gong that land there.
@@ -691,14 +659,25 @@ export function createSong() {
     swellSynth.triggerAttackRelease(hz("D2"), rise, time, velocity);
   }
 
+  // The string recordings last 8 s (the double bass's 6 s), and a chord
+  // can last four bars (nearly 14 s), so a long chord is bowed again every
+  // two bars (the basses every bar and a half), each bow fading out as the
+  // next one comes in.
+  function bow(section, notes, length, time, velocity, every = steps(32)) {
+    for (let at = 0; at < length - 0.5; at += every) {
+      const last = at + every >= length - 0.5;
+      section.triggerAttackRelease(notes, last ? length - at : every + 0.5, time + at, velocity);
+    }
+  }
+
   // A new chord on the strings, low strings and (when it's up) the shō.
   // bars: how long it lasts, so a chord started mid-way still ends on time.
   function changeChord(time, bar, step, position, chord, section) {
     const bars = chordSpan(bar);
     const length = steps(bars * 16 - step) - 0.05;
-    strings.set({ envelope: { attack: section.type === "gold" ? 0.45 : 1.6 } });
-    strings.triggerAttackRelease(chord.strings.map((n) => hz(n)), length, time, 0.7);
-    if (free(bass, time)) bass.triggerAttackRelease(hz(chord.bass), length, time, 0.8);
+    const strings = section.type === "gold" ? quickStrings : slowStrings;
+    bow(strings, chord.strings.map((n) => hz(n)), length, time, 0.7);
+    if (free(bass, time)) bow(bass, hz(chord.bass), length, time, 0.8, steps(24));
     if (SHO_LEVEL(position) > 0 || SHO_LEVEL(position + bars) > 0) {
       sho.triggerAttackRelease(chord.sho.map((n) => hz(n)), length, time, 0.6);
     }
@@ -719,13 +698,13 @@ export function createSong() {
   }
   function drums(time, bar, step, hits) {
     const human = (salt) => 0.9 + 0.1 * hash(bar, step, salt);
-    if (hits.odaiko > 0 && free(odaiko, time)) odaiko.triggerAttackRelease("A1", 0.5, time, Math.min(1, hits.odaiko * human(41)));
+    if (hits.odaiko > 0 && free(odaiko, time)) odaiko.play("bassDrum", time, Math.min(1, hits.odaiko * human(41)));
     if (hits.dub > 0) {
       const t = time + steps(1.5);
-      if (free(odaiko, t)) odaiko.triggerAttackRelease("A1", 0.4, t, hits.dub);
+      if (free(odaiko, t)) odaiko.play("bassDrum", t, hits.dub);
     }
-    if (hits.nagado > 0 && free(nagado, time)) nagado.triggerAttackRelease("A2", 0.2, time, Math.min(1, hits.nagado * human(42)));
-    if (hits.ka > 0 && free(ka, time)) ka.triggerAttackRelease(0.03, time, Math.min(1, hits.ka * human(43)));
+    if (hits.nagado > 0 && free(nagado, time)) nagado.play("tomLow", time, Math.min(1, hits.nagado * human(42)), { rate: 0.8 });
+    if (hits.ka > 0 && free(ka, time)) ka.play("woodblock", time, Math.min(1, hits.ka * human(43)), { rate: 0.85 });
   }
 
   // ── Sections ────────────────────────────────────────────────
