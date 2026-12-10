@@ -10,6 +10,7 @@
     "samples": "node scripts/build-samples.mjs"
   },
   "dependencies": {
+    "@magenta/music": "^1.23.1",
     "tone": "^15.1.22"
   },
   "devDependencies": {

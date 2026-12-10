@@ -48,6 +48,15 @@ code {
   padding: 20px 24px 64px;
 }
 
+/* The wordmark on the left, the pages (Tone.js · Magenta) on the right */
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 /* The wordmark: warrick in white, .band in the accent */
 .brand {
   margin: 0;
@@ -55,6 +64,32 @@ code {
   font-weight: 750;
   letter-spacing: -0.02em;
   color: var(--text);
+  text-decoration: none;
+}
+
+.site-nav {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.site-nav a {
+  padding: 5px 14px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.site-nav a:hover {
+  color: var(--text);
+}
+
+.site-nav a[aria-current="page"] {
+  color: var(--text);
+  background: var(--raised);
 }
 
 .brand span,
