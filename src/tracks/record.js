@@ -18,6 +18,11 @@ import { Kit, Sampled } from "../lib/samples.js";
 let tape = null; // { context, transport, tracks: Map, stepSeconds } while listening
 
 const isNoise = (instrument) => instrument.name === "NoiseSynth";
+// Instruments that hold many notes at once, and take the notes to let go of.
+// (Whether a call passes one note or a list doesn't say: a PolySynth is often
+// given one note at a time, and holds each until it's released.)
+const isPoly = (instrument) =>
+  instrument.name === "PolySynth" || instrument.name === "Sampler" || instrument instanceof Sampled;
 
 const midiOf = (note) => {
   try {
@@ -61,11 +66,12 @@ const kindOf = (instrument, name) =>
 function heard(instrument, method, args) {
   const name = nameFor(instrument);
   const track = trackOf(instrument, name, kindOf(instrument, name));
-  if (method === "triggerRelease") {
-    // Mono instruments take (time); PolySynths and samplers take (notes, time)
-    const poly = instrument.name === "PolySynth" || instrument instanceof Sampled;
-    const time = instrument.toSeconds(poly ? args[1] : args[0]);
-    const which = poly ? [args[0]].flat().map(midiOf) : null;
+  if (method === "triggerRelease" || method === "releaseAll") {
+    // Mono instruments take (time); PolySynths and samplers take (notes, time),
+    // or releaseAll(time) to let go of every note they hold
+    const named = method === "triggerRelease" && isPoly(instrument);
+    const time = instrument.toSeconds(named ? args[1] : args[0]);
+    const which = named ? [args[0]].flat().map(midiOf) : null;
     track.open = track.open.filter((held) => {
       if (which && !which.includes(held.note.midi)) return true;
       held.note.length = Math.max(0, time - held.time) / tape.stepSeconds;
@@ -76,7 +82,7 @@ function heard(instrument, method, args) {
   const [notes, duration, when, velocity] = READ[method](instrument, args);
   const time = instrument.toSeconds(when);
   // A new note on a mono instrument ends the one it was holding
-  if (!notes || !Array.isArray(notes)) {
+  if (!isPoly(instrument)) {
     for (const held of track.open) held.note.length = Math.max(0, time - held.time) / tape.stepSeconds;
     track.open = [];
   }
@@ -136,7 +142,7 @@ function tapInstruments() {
     for (let proto = type.prototype; proto && proto !== Tone.ToneAudioNode.prototype; proto = Object.getPrototypeOf(proto)) {
       if (tapped.has(proto)) continue;
       tapped.add(proto);
-      for (const method of ["triggerAttackRelease", "triggerAttack", "triggerRelease"]) tap(proto, method, heard);
+      for (const method of ["triggerAttackRelease", "triggerAttack", "triggerRelease", "releaseAll"]) tap(proto, method, heard);
     }
   }
   // A kit's tracks are its hits: every kick in one track, whichever kit played it
