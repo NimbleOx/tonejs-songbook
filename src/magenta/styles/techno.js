@@ -88,6 +88,12 @@ export default {
   sound: {
     room: { size: 0.78, dampening: 2800, level: 0.24 },
     echo: { time: "8n.", feedback: 0.38 },
+    // A techno drum machine's kick, hats and toms (the hats high-passed to clear
+    // a kick's bleed); the clap, rim and ride stay synthesized
+    kit: {
+      samples: "techno-kit", kick: -6, closed: -26, open: -24, tom: -9, room: 0.4, closedLength: 0.06,
+      highpass: { closed: 400, open: 400 }, lowpass: { closed: 8000, open: 8000 },
+    },
     kick: { note: "G1", pitchDecay: 0.045, octaves: 5.5, decay: 0.38, volume: -5 },
     snare: { volume: -18, decay: 0.11 },
     hats: { closed: -27, open: -31 },

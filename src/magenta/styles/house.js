@@ -95,6 +95,9 @@ export default {
   sound: {
     room: { size: 0.7, dampening: 2600, level: 0.22 },
     echo: { time: "8n.", feedback: 0.3 },
+    // The Roland R-8's kick and open hat, and congas from a set of bongos; the
+    // clap, rim and shaker stay synthesized
+    kit: { samples: "r8-kit", from: { tom: "bongos" }, kick: -6, open: -31, tom: -18, room: 0.4, lowpass: { open: 8000 } },
     kick: { note: "F1", pitchDecay: 0.05, octaves: 4.5, decay: 0.42, volume: -5 },
     snare: { volume: -20, decay: 0.1 },
     clap: 0.6,

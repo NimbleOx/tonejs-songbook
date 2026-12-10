@@ -101,6 +101,11 @@ export default {
     room: { size: 0.6, dampening: 2000, level: 0.2 },
     echo: { time: "8n.", feedback: 0.3 },
     master: { lowpass: 7500 }, // a little tape darkness over everything
+    // The Korg KPR-77, its hats darkened like the rest; the rim stays synthesized
+    kit: {
+      samples: "kpr77-kit", kick: -8, snare: -11.5, closed: -36, open: -34, closedLength: 0.06,
+      highpass: { closed: 300, open: 300 }, lowpass: { closed: 5500, open: 5500 },
+    },
     kick: { note: "A1", pitchDecay: 0.06, octaves: 3, decay: 0.32, volume: -5 },
     snare: { volume: -13, decay: 0.18, body: true, lowpass: 4500 },
     rim: -21,
