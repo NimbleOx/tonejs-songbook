@@ -25,6 +25,10 @@
 //   144  Groove 2   back to the groove; the pluck, then the piano, echo the theme
 //   176  Outro      DJ-friendly again: layers peel away, a D flat major sunrise, one last kick
 //
+//  The breakdown's piano and strings are recordings (see
+//  src/lib/samples.js); everything else is the synthesizers trance is
+//  made of.
+//
 //  Like Gravity Well, one function (the conductor, at the bottom) runs
 //  on every 16th note and works everything out from (bar, step,
 //  section), so playback can start at any section. Slow changes are
@@ -32,6 +36,7 @@
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { automation, collector, everyStep, hit, lineAt, noteAt, sectionAt, steps } from "../lib/music.js";
+import { loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Halcyon Gate",
@@ -289,6 +294,12 @@ function chordLength(bar, max) {
   while (n < max && chordAt(bar + n) === chordAt(bar)) n++;
   return n;
 }
+
+// The recordings the song plays; the player loads them before it starts.
+export const load = () => Promise.all(["piano", "strings"].map(loadSamples));
+
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+const VOLUME = { piano: -6, strings: -1 };
 
 export function createSong() {
   const { add, dispose } = collector();
@@ -581,20 +592,10 @@ export function createSong() {
   }
 
   // ── Piano and strings (the breakdown) ───────────────────────
-  // Piano: soft FM, the brightness fading fast like a felt hammer
-  const piano = add(
-    new Tone.PolySynth({
-      voice: Tone.FMSynth, maxPolyphony: 24, volume: -11,
-      options: {
-        harmonicity: 1, modulationIndex: 2.4,
-        oscillator: { type: "sine" }, modulation: { type: "sine" },
-        envelope: { attack: 0.003, decay: 6, sustain: 0, release: 0.8 },
-        modulationEnvelope: { attack: 0.003, decay: 0.4, sustain: 0.15, release: 0.6 },
-      },
-    }),
-  );
+  // Piano: played softly, a little darkened
+  const piano = add(sampler("piano", { release: 0.8, volume: VOLUME.piano }));
   const pianoLevel = add(new Tone.Gain(1).connect(out)); // see PIANO_LEVEL
-  const pianoTone = add(new Tone.Filter({ type: "lowpass", frequency: 3200, rolloff: -24 }).connect(pianoLevel));
+  const pianoTone = add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -12 }).connect(pianoLevel));
   piano.connect(pianoTone);
   send(pianoLevel, reverbIn, 0.5);
   send(pianoLevel, delayIn, 0.1);
@@ -616,16 +617,11 @@ export function createSong() {
     piano.triggerAttackRelease(note, 0.4, time, velocity * (0.8 + 0.2 * hash(bar, step, 5)));
   }
 
-  // Strings: a gentle supersaw ensemble with a slow bow and a little vibrato
-  const stringsFilter = add(new Tone.Filter({ type: "lowpass", frequency: 1500, rolloff: -24 }));
-  stringsFilter.chain(add(new Tone.Vibrato({ frequency: 4.8, depth: 0.06 })), synthBus);
+  // Strings: a slow bow
+  const stringsFilter = add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -12 }));
+  stringsFilter.connect(synthBus);
   send(stringsFilter, reverbIn, 0.5);
-  const strings = add(
-    new Tone.PolySynth({
-      voice: Tone.Synth, maxPolyphony: 16, volume: -12,
-      options: { oscillator: supersaw(3, 22), envelope: { attack: 0.18, decay: 0.4, sustain: 0.85, release: 0.9 } },
-    }).connect(stringsFilter),
-  );
+  const strings = add(sampler("strings", { attack: 0.18, release: 0.9, volume: VOLUME.strings }).connect(stringsFilter));
   // The theme in two octaves, slightly overlapped so it's legato
   function stringsLine(line, time, step, velocity) {
     const n = line && lineAt(line, step);
