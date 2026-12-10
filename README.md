@@ -1,8 +1,6 @@
 # warrick.band
 
-Original songs written in JavaScript. [Tone.js](https://tonejs.github.io/) plays the instruments in your browser.
-
-At the end of [Moth Lullaby](src/songs/32-moth-lullaby.js), a music box winds down. The score keeps time at 56 bpm and leaves a little more space between notes until the box stops with a click.
+Original songs written in JavaScript using [Tone.js](https://tonejs.github.io/).
 
 ## Run the player
 
@@ -11,9 +9,9 @@ npm install
 npm run dev
 ```
 
-Open the local URL Vite prints and press **Play** to hear *First Light*. While it plays, open [the song file](src/songs/01-first-light.js) and change the kick in `drums` to `"x...x...x...x..."`. Each character is a sixteenth note. Save the file and you’ll hear the kick land on all four beats. The playhead keeps moving while you edit.
+Open the local URL printed to the console and press **Play** to hear *First Light*. While it plays, open [the song file](src/songs/01-first-light.js) and change the kick in `drums` to `"x...x...x...x..."`. Each character is a sixteenth note. Save the file and you’ll hear the kick land on all four beats. The playhead keeps moving while you edit.
 
-To generate a song, open `/magenta/` and choose one of the [eight styles](#the-magenta-page).
+To generate a song using a given seed, open `/magenta/` and choose one of the [eight styles](#the-magenta-page).
 
 ## Listening
 
