@@ -16,7 +16,7 @@ export const info = {
   ],
 };
 
-const score = {
+export const score = {
   sound: { bassWave: "square", bassVolume: -11, kickVolume: -12, chords: "brass",
     lead: "analog", accent: "mallet", room: .44, echo: .17, bassFilterEnvelope: { baseFrequency: 98, octaves: 2.8, decay: .105 } },
   harmony: {
