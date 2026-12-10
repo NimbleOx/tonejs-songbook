@@ -3,13 +3,14 @@
 //  in C minor and climbs to E flat major.
 //
 //  A falling star over an ancient city: mystery, then courage, then
-//  triumph. Everything is synthesized. The strings are filtered saws
-//  (a driving spiccato ostinato, slow legato pads and a soaring violin
-//  line), the horns and trombones are saws through filters that swell
-//  open (with a brighter bark on the attack when they play loud), the
-//  choir is a saw pad sung through three formant filters ("ah"), and
-//  the percussion is tuned drums (timpani and big low drums) and noise
-//  (cymbals, swells and a snare for rolls).
+//  triumph. The orchestra is recorded (src/lib/samples.js): a string
+//  section (a driving spiccato ostinato, slow legato pads and a soaring
+//  violin line), double basses and cellos, horns, trombones, trumpets
+//  for the stabs (and the bark of a loud horn), a harp, a glockenspiel
+//  for the celesta, timpani, a concert bass drum for the big drums, a
+//  snare for rolls and clash cymbals. The choir is still synthesized, a
+//  saw pad sung through three formant filters ("ah"), and so are the
+//  swells and the falling star's whoosh (noise).
 //
 //  The heroic theme (THEME_MAJOR) leaps up a fourth and climbs in a
 //  3+3+2 rhythm, the same rhythm the ostinato accents, then falls back
@@ -44,6 +45,7 @@
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { automation, collector, everyStep, lineAt, sectionAt, steps } from "../lib/music.js";
+import { kit, loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Starfall Overture",
@@ -86,6 +88,12 @@ export const info = {
     },
   ],
 };
+
+// The recordings the orchestra plays; the player loads them before the song starts.
+export const load = () =>
+  Promise.all(
+    ["strings", "strings-spiccato", "contrabass", "horn", "trombone", "trumpet", "glockenspiel", "harp", "timpani", "orchestral-percussion"].map(loadSamples),
+  );
 
 // ── Harmony ──────────────────────────────────────────────────
 // pad: the voicing. Strings play the lower four notes, the choir the upper three.
@@ -283,11 +291,17 @@ const HARP_WAVE = [0, 2, 4, 6, 8, 6, 4, 2];
 // [bar, value] points; the conductor reads these on every 16th note.
 // Repeating a bar (or nearly) makes a quick jump.
 
+// Instrument levels in dB: the first place to look when balancing.
+const VOLUME = {
+  strings: -15, basses: -10.5, spiccato: -8.5, violins: -2, horns: -5, trombones: -10.5, stabs: -14.5,
+  celesta: -16.5, harp: -9, timpani: -10, drum: -8, snare: -19, crash: -22,
+};
+
 // Strings brightness and level: dark and soft at the start, open in the
 // Triumph, softer in the Coda, then up again for the final hit
 const STRINGS_CUTOFF = automation(
-  [[0, 800], [8, 1100], [16, 1300], [32, 1800], [36, 2400], [60, 3400], [86, 3400],
-   [88, 1100], [100, 1100], [102, 3400]],
+  [[0, 2000], [8, 2400], [16, 2800], [32, 3500], [36, 4200], [60, 6000], [86, 6000],
+   [88, 2400], [100, 2400], [102, 6000]],
   { exponential: true },
 );
 const STRINGS_LEVEL = automation([[0, 1], [86, 1], [88, 0.7], [100, 0.7], [102, 1]]);
@@ -299,16 +313,16 @@ const SPICCATO_LEVEL = automation([
   [86, 0.9], [100, 0.35], [102, 1],
 ]);
 const SPICCATO_CUTOFF = automation(
-  [[16, 450], [24, 800], [32, 1300], [35.9, 2600], [36, 2400], [51.9, 2400], [52, 1700],
-   [59.9, 3400], [60, 3000], [86, 3000], [100, 900], [102, 3000]],
+  [[16, 1200], [24, 1800], [32, 2600], [35.9, 4000], [36, 3800], [51.9, 3800], [52, 2800],
+   [59.9, 5000], [60, 4500], [86, 4500], [100, 1800], [102, 4500]],
   { exponential: true },
 );
 
 // Brass: brighter as the music grows; a sudden hush at the turn (bar 52)
 // that swells back, and the long crescendo of the final swell
 const BRASS_CUTOFF = automation(
-  [[16, 800], [32, 1300], [35.9, 2000], [36, 2200], [51.9, 2200], [52, 1500], [59.9, 3200],
-   [60, 3600], [86, 3600], [88, 1200], [100, 900], [102, 4200]],
+  [[16, 1800], [32, 2400], [35.9, 3200], [36, 3500], [51.9, 3500], [52, 2600], [59.9, 4500],
+   [60, 5000], [86, 5000], [88, 2200], [100, 1800], [102, 5500]],
   { exponential: true },
 );
 const BRASS_LEVEL = automation([
@@ -468,7 +482,7 @@ export function createSong() {
   sparkle.connect(toHall(0.5));
 
   // ── Voices ──────────────────────────────────────────────────
-  // A fixed set of voices that take turns, used here instead of Tone's
+  // The choir's voices: a fixed set that take turns, used here instead of Tone's
   // PolySynth. A PolySynth adds voices when the music gets busy and drops
   // them when it gets quiet, but in an offline render the dropped voices are
   // never freed, so they go on costing CPU to the end of the song. These are
@@ -503,100 +517,50 @@ export function createSong() {
   }
 
   // ── Strings ─────────────────────────────────────────────────
-  // Legato pad: slow attacks and releases, so chords melt into each
-  // other. One saw per note (the choir and violins add the shimmer of
-  // detuned voices); up to three 4-note chords overlap at a quick change.
-  const stringsTone = add(new Tone.Filter({ type: "lowpass", frequency: 800, rolloff: -24, Q: 0 }));
+  // Legato pad: the string section bowed in and let go slowly, so chords
+  // melt into each other
+  const stringsTone = add(new Tone.Filter({ type: "lowpass", frequency: 2000, rolloff: -12 }));
   const stringsLevel = add(new Tone.Gain(1));
-  const strings = voicePool(Tone.Synth, 10, -24, {
-    oscillator: { type: "sawtooth" },
-    envelope: { attack: 1.0, decay: 0.6, sustain: 0.85, release: 1.3 },
-  });
-  strings.output.chain(stringsTone, stringsLevel, mix);
+  const strings = add(sampler("strings", { attack: 0.5, release: 1.3, volume: VOLUME.strings }));
+  strings.chain(stringsTone, stringsLevel, mix);
   stringsLevel.connect(toHall(0.4));
 
-  // Low strings (cellos and basses): the chord's bass note, dark and round
-  const basses = add(
-    new Tone.Synth({
-      oscillator: { type: "fatsawtooth", count: 2, spread: 12 },
-      envelope: { attack: 0.3, decay: 0.4, sustain: 0.9, release: 1.2 },
-      volume: -16,
-    }),
-  );
-  basses.chain(add(new Tone.Filter({ type: "lowpass", frequency: 520, rolloff: -24, Q: 0 })), stringsLevel);
+  // Low strings: the chord's bass note on double basses, cellos an octave up
+  const lowStrings = add(new Tone.Filter({ type: "lowpass", frequency: 2500, rolloff: -12 }));
+  lowStrings.connect(stringsLevel);
+  const basses = add(sampler("contrabass", { attack: 0.15, release: 1.2, volume: VOLUME.basses }));
+  const cellos = add(sampler("strings", { attack: 0.15, release: 1.2, volume: VOLUME.basses - 4 }));
+  basses.connect(lowStrings);
+  cellos.connect(lowStrings);
 
-  // Spiccato: very short saws, one (or two) on every 16th, through a
+  // Spiccato: short bounced strokes, one (or two) on every 16th, through a
   // lowpass that opens as the music builds
-  const spiccatoTone = add(new Tone.Filter({ type: "lowpass", frequency: 450, rolloff: -24, Q: 0 }));
+  const spiccatoTone = add(new Tone.Filter({ type: "lowpass", frequency: 1200, rolloff: -12 }));
   const spiccatoLevel = add(new Tone.Gain(0));
-  const spiccato = voicePool(Tone.Synth, 3, -15, {
-    oscillator: { type: "sawtooth" },
-    envelope: { attack: 0.006, decay: 0.05, sustain: 0.5, release: 0.05 },
-  });
-  spiccato.output.chain(spiccatoTone, spiccatoLevel, mix);
+  const spiccato = add(sampler("strings-spiccato", { volume: VOLUME.spiccato }));
+  spiccato.chain(spiccatoTone, spiccatoLevel, mix);
   spiccatoLevel.connect(toHall(0.15));
 
-  // Violins: the soaring line. Three detuned saws (a section, not a
-  // soloist), a gentle vibrato, and a little glide between notes.
+  // Violins: the soaring line, on the violins of the string section (with
+  // their own vibrato). Notes above D6, the highest recording, are played
+  // from it, sped up.
   const violinOut = add(new Tone.Gain(1).connect(mix));
   violinOut.connect(toHall(0.45));
-  const violins = add(
-    new Tone.Synth({
-      oscillator: { type: "fatsawtooth", count: 3, spread: 14 },
-      envelope: { attack: 0.12, decay: 0.3, sustain: 0.9, release: 0.45 },
-      portamento: 0.03,
-      volume: -14,
-    }),
-  );
-  violins.chain(
-    add(new Tone.Filter({ type: "lowpass", frequency: 3200, rolloff: -24, Q: 0 })), // tames the top notes (F6, G6)
-    add(new Tone.Vibrato({ frequency: 5.2, depth: 0.07 })),
-    violinOut,
-  );
+  const violins = add(sampler("strings", { attack: 0.08, release: 0.45, volume: VOLUME.violins }));
+  violins.chain(add(new Tone.Filter({ type: "lowpass", frequency: 6000, rolloff: -12 })), violinOut);
 
   // ── Brass ───────────────────────────────────────────────────
-  // Each note has its own filter with a slow envelope, so it swells from
-  // dark to bright ("bwaah"). Horns carry the theme, trombones play open
-  // fifths and swells, stabs are short and bright. When the brass plays
-  // loud, a stab doubles each attack: the bark of a loud horn.
-  const brassTone = add(new Tone.Filter({ type: "lowpass", frequency: 1500, rolloff: -12, Q: 0 }));
+  // Horns carry the theme, trombones play open fifths and swells, and
+  // trumpets play the short stabs. When the brass plays loud, a soft
+  // trumpet doubles each attack: the bark of a loud horn.
+  const brassTone = add(new Tone.Filter({ type: "lowpass", frequency: 1800, rolloff: -12 }));
   const brassLevel = add(new Tone.Gain(1));
   brassTone.chain(brassLevel, mix);
   brassLevel.connect(toHall(0.35));
-  const brassVoice = (filterEnvelope, envelope) => ({
-    oscillator: { type: "sawtooth" },
-    filter: { type: "lowpass", rolloff: -12, Q: 0 },
-    envelope,
-    filterEnvelope: { exponent: 2, ...filterEnvelope },
-  });
-  const horns = voicePool(
-    Tone.MonoSynth,
-    7,
-    -16,
-    brassVoice(
-      { attack: 0.3, decay: 0.6, sustain: 0.55, release: 0.6, baseFrequency: 260, octaves: 2.6 },
-      { attack: 0.08, decay: 0.4, sustain: 0.9, release: 0.5 },
-    ),
-  );
-  const trombones = voicePool(
-    Tone.MonoSynth,
-    7,
-    -21,
-    brassVoice(
-      { attack: 0.45, decay: 0.8, sustain: 0.6, release: 0.8, baseFrequency: 170, octaves: 2.7 },
-      { attack: 0.14, decay: 0.4, sustain: 0.9, release: 0.8 },
-    ),
-  );
-  const stabs = voicePool(
-    Tone.MonoSynth,
-    12,
-    -21,
-    brassVoice(
-      { attack: 0.012, decay: 0.25, sustain: 0.3, release: 0.25, baseFrequency: 380, octaves: 3.1 },
-      { attack: 0.012, decay: 0.15, sustain: 0.55, release: 0.25 },
-    ),
-  );
-  for (const section of [horns, trombones, stabs]) section.output.connect(brassTone);
+  const horns = add(sampler("horn", { attack: 0.03, release: 0.5, volume: VOLUME.horns }));
+  const trombones = add(sampler("trombone", { attack: 0.06, release: 0.8, volume: VOLUME.trombones }));
+  const stabs = add(sampler("trumpet", { release: 0.25, volume: VOLUME.stabs }));
+  for (const section of [horns, trombones, stabs]) section.connect(brassTone);
 
   // ── Choir ───────────────────────────────────────────────────
   // Detuned saws through three bandpass filters at the resonances of a
@@ -617,81 +581,44 @@ export function createSong() {
   choirLevel.connect(toHall(0.7));
 
   // ── Celesta and harp ────────────────────────────────────────
-  // Celesta: a bell made with FM (a bright "ting" that fades to a sine)
-  const celesta = voicePool(Tone.FMSynth, 10, -13, {
-    harmonicity: 4,
-    modulationIndex: 2.5,
-    oscillator: { type: "sine" },
-    modulation: { type: "sine" },
-    envelope: { attack: 0.003, decay: 1.6, sustain: 0, release: 0.4 },
-    modulationEnvelope: { attack: 0.003, decay: 0.2, sustain: 0, release: 0.2 },
-  });
+  // Celesta: a glockenspiel. Its lowest recording is G5: the star's fall
+  // below that is played from it, slowed down, so it darkens as it falls.
+  const celesta = add(sampler("glockenspiel", { volume: VOLUME.celesta }));
   const celestaOut = add(new Tone.Filter({ type: "lowpass", frequency: 6000, rolloff: -12 }).connect(mix));
-  celesta.output.connect(celestaOut);
+  celesta.connect(celestaOut);
   celestaOut.connect(toHall(0.55));
   celestaOut.connect(add(new Tone.Gain(0.3).connect(sparkle)));
 
-  // Harp: a soft plucked tone (a few gentle harmonics, quick decay)
-  const harp = voicePool(Tone.Synth, 12, -15, {
-    oscillator: { type: "custom", partials: [1, 0.5, 0.28, 0.14, 0.07, 0.035] },
-    envelope: { attack: 0.003, decay: 1.3, sustain: 0, release: 0.3 },
-  });
-  const harpOut = add(new Tone.Filter({ type: "lowpass", frequency: 3200, rolloff: -12 }).connect(mix));
-  harp.output.connect(harpOut);
+  // Harp
+  const harp = add(sampler("harp", { volume: VOLUME.harp }));
+  const harpOut = add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -12 }).connect(mix));
+  harp.connect(harpOut);
   harpOut.connect(toHall(0.5));
 
   // ── Percussion ──────────────────────────────────────────────
   const drumBus = add(new Tone.Gain(1).connect(mix));
   drumBus.connect(toHall(0.25));
 
-  // Timpani: a tuned drum with only a slight drop in pitch
-  const timpani = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.06,
-      octaves: 1.3,
-      oscillator: { type: "sine" },
-      envelope: { attack: 0.003, decay: 3, sustain: 0, release: 0.6 },
-      volume: -17,
-    }),
-  );
-  timpani.chain(add(new Tone.Filter({ type: "lowpass", frequency: 1800 })), drumBus);
+  // Timpani. The lowest drum is about D2: lower notes are played an octave up.
+  const timpani = add(sampler("timpani", { volume: VOLUME.timpani }));
+  timpani.chain(add(new Tone.Filter({ type: "lowpass", frequency: 3000 })), drumBus);
 
-  // Big low drums (think taiko): a deep thump with a fast pitch drop
-  const drum = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.06,
-      octaves: 3.5,
-      oscillator: { type: "sine" },
-      envelope: { attack: 0.002, decay: 0.8, sustain: 0, release: 0.4 },
-      volume: -15.5,
-    }),
-  );
+  // Big low drums: a concert bass drum, tuned up for the higher hits
+  const drum = add(kit("orchestral-percussion", { levels: { bassDrum: VOLUME.drum } }));
   drum.chain(add(new Tone.Filter({ type: "lowpass", frequency: 2200 })), drumBus);
 
   // Snare, for ruffs and rolls
-  const snare = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.002, decay: 0.12, sustain: 0, release: 0.05 },
-      volume: -24,
-    }),
-  );
+  const snare = add(kit("orchestral-percussion", { levels: { snare: VOLUME.snare } }));
   snare.chain(
-    add(new Tone.Filter(350, "highpass")),
+    add(new Tone.Filter(150, "highpass")),
     add(new Tone.Filter({ type: "lowpass", frequency: 5500 })),
     drumBus,
   );
 
-  // Cymbal crash: noise with a long decay, its top end rounded off
-  const crash = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.003, decay: 6, sustain: 0, release: 0.4 },
-      volume: -31,
-    }),
-  );
+  // Clash cymbals, their top end rounded off
+  const crash = add(kit("orchestral-percussion", { levels: { cymbals: VOLUME.crash } }));
   const crashOut = add(new Tone.Filter({ type: "lowpass", frequency: 6000, rolloff: -24, Q: 0 }).connect(mix));
-  crash.chain(add(new Tone.Filter(1600, "highpass")), crashOut);
+  crash.chain(add(new Tone.Filter(300, "highpass")), crashOut);
   crashOut.connect(toHall(0.4));
 
   // Whoosh: noise through a moving bandpass. Rising, it's a cymbal swell
@@ -743,7 +670,10 @@ export function createSong() {
     const length = steps(Math.min(event.length, hold));
     const brassLength = steps(Math.min(event.length, brassHold));
     if (sv) strings.triggerAttackRelease(chord.pad.slice(0, 4).map(noteHz), length, time, sv);
-    if (bv) basses.triggerAttackRelease(hz(bassNote(chord)), length, time, bv);
+    if (bv) {
+      basses.triggerAttackRelease(hz(bassNote(chord)), length, time, bv);
+      cellos.triggerAttackRelease(hz(bassNote(chord) + 12), length, time, bv);
+    }
     if (cv && CHOIR_LEVEL(position) > 0.01) choir.triggerAttackRelease(chord.pad.slice(2).map(noteHz), length, time, cv);
     if (tv) brass(trombones, powerChord(chord), brassLength, time, tv);
     if (hv) brass(horns, [midi(chord.pad[2]), midi(chord.pad[4])], brassLength, time, hv, bark);
@@ -844,27 +774,27 @@ export function createSong() {
     whoosh.triggerAttackRelease(length, time, 0.85);
   }
 
-  const crashHit = (time, velocity = 1) => crash.triggerAttackRelease(4, time + CRASH_LAG, velocity);
+  const crashHit = (time, velocity = 1) => crash.play("cymbals", time + CRASH_LAG, velocity);
 
-  // Percussion. Each mono drum is played at most once per 16th
-  // (a roll plays twice, half a 16th apart).
-  const DRUM_HITS = { X: [31, 1], x: [31, 0.6], H: [38, 0.85], h: [38, 0.5] };
+  // Percussion: [rate, velocity] of each drum hit (the high ones are the
+  // bass drum tuned up a fifth)
+  const DRUM_HITS = { X: [1, 1], x: [1, 0.6], H: [1.5, 0.85], h: [1.5, 0.5] };
   function drumHit(time, symbol, gain = 1) {
     const h = DRUM_HITS[symbol];
-    if (h) drum.triggerAttackRelease(hz(h[0]), 0.8, time, Math.min(1, h[1] * gain));
+    if (h) drum.play("bassDrum", time, Math.min(1, h[1] * gain), { rate: h[0] });
   }
   function timpaniHit(time, chord, symbol, gain = 1) {
     const v = { R: 1, r: 0.6, F: 0.9, f: 0.6 }[symbol];
     if (v) strikeTimpani(time, timpaniNote(chord, symbol === "F" || symbol === "f"), Math.min(1, v * gain));
   }
   function strikeTimpani(time, note, velocity, length = 1.6) {
-    timpani.triggerAttackRelease(hz(note), length, time + TIMPANI_LAG, velocity);
+    timpani.triggerAttackRelease(hz(note < 38 ? note + 12 : note), length, time + TIMPANI_LAG, velocity);
   }
   function timpaniRoll(time, note, velocity) {
     strikeTimpani(time, note, velocity, steps(0.5));
     strikeTimpani(time + steps(0.5), note, velocity * 0.85, steps(0.5));
   }
-  const snareHit = (time, velocity) => snare.triggerAttackRelease(steps(0.5), time, velocity);
+  const snareHit = (time, velocity) => snare.play("snare", time, velocity);
   function snareRoll(time, velocity) {
     snareHit(time, velocity);
     snareHit(time + steps(0.5), velocity * 0.8);
