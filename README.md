@@ -96,6 +96,12 @@ oscillators sounds like a cheap keyboard. For real instruments, play recordings.
 They live in `public/samples/` (each folder has a README with its source and
 license), and `src/lib/samples.js` plays them.
 
+Most songs play their acoustic instruments this way: drums, pianos, strings,
+guitars, brass, mallets and hand percussion. What is meant to sound like a machine
+stays synthesized: most basses, leads and synth pads in the electronic songs, the
+drum-machine kicks, hats and claps of house and techno, and every sound in
+Gravity Well, Neon Causeway, Acid Cathedral and Cartridge.
+
 A song that uses samples also exports `load()`, and the player waits for it before
 calling `createSong()`. The samples download the first time; after that every
 rebuild (Stop, a section jump, a save) reuses them, so they play at once:
