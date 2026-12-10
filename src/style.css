@@ -399,8 +399,60 @@ code {
   font-variant-numeric: tabular-nums;
 }
 
-.player .hint {
-  margin: 24px 0 0;
+/* Shortcuts and tips: closed until asked for */
+.shortcuts {
+  margin-top: 24px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.shortcuts summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.shortcuts summary:hover,
+.shortcuts[open] summary {
+  color: var(--text);
+}
+
+.shortcuts dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 12px 0 0;
+}
+
+.shortcuts dl div {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.shortcuts dt {
+  display: flex;
+  gap: 3px;
+}
+
+.shortcuts dd {
+  margin: 0;
+}
+
+.shortcuts kbd {
+  min-width: 1.7em;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.shortcuts p {
+  margin: 12px 0 0;
 }
 
 /* ── The song's tracks ──────────────────────────────────── */
