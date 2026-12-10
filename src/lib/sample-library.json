@@ -129,7 +129,7 @@
    "source": "vsco",
    "folder": "samples/strings/",
    "kind": "pitched",
-   "gain": 7.5,
+   "gain": 1.1,
    "layers": [
     {
      "name": "soft",
@@ -177,12 +177,64 @@
     }
    ]
   },
+  "strings-spiccato": {
+   "title": "String section, spiccato (short bounced strokes)",
+   "source": "vsco",
+   "folder": "samples/strings-spiccato/",
+   "kind": "pitched",
+   "release": 0.15,
+   "gain": 0,
+   "layers": [
+    {
+     "name": "soft",
+     "notes": {
+      "C2": "C2-soft.mp3",
+      "E2": "E2-soft.mp3",
+      "G2": "G2-soft.mp3",
+      "B2": "B2-soft.mp3",
+      "E3": "E3-soft.mp3",
+      "G3": "G3-soft.mp3",
+      "A3": "A3-soft.mp3",
+      "B3": "B3-soft.mp3",
+      "D4": "D4-soft.mp3",
+      "F#4": "Fs4-soft.mp3",
+      "A4": "A4-soft.mp3",
+      "C5": "C5-soft.mp3",
+      "E5": "E5-soft.mp3",
+      "G5": "G5-soft.mp3",
+      "B5": "B5-soft.mp3",
+      "D6": "D6-soft.mp3"
+     }
+    },
+    {
+     "name": "loud",
+     "notes": {
+      "C2": "C2-loud.mp3",
+      "E2": "E2-loud.mp3",
+      "G2": "G2-loud.mp3",
+      "B2": "B2-loud.mp3",
+      "E3": "E3-loud.mp3",
+      "G3": "G3-loud.mp3",
+      "A3": "A3-loud.mp3",
+      "B3": "B3-loud.mp3",
+      "D4": "D4-loud.mp3",
+      "F#4": "Fs4-loud.mp3",
+      "A4": "A4-loud.mp3",
+      "C5": "C5-loud.mp3",
+      "E5": "E5-loud.mp3",
+      "G5": "G5-loud.mp3",
+      "B5": "B5-loud.mp3",
+      "D6": "D6-loud.mp3"
+     }
+    }
+   ]
+  },
   "violin": {
    "title": "Solo violin",
    "source": "vsco",
    "folder": "samples/violin/",
    "kind": "pitched",
-   "gain": 6.7,
+   "gain": 0.8,
    "layers": [
     {
      "name": "soft",
@@ -525,6 +577,47 @@
       "F3": "F3-loud.mp3",
       "A3": "A3-loud.mp3",
       "C4": "C4-loud.mp3"
+     }
+    }
+   ]
+  },
+  "trombone": {
+   "title": "Tenor trombone",
+   "source": "vsco",
+   "folder": "samples/trombone/",
+   "kind": "pitched",
+   "gain": 1.7,
+   "layers": [
+    {
+     "name": "soft",
+     "notes": {
+      "A#1": "As1-soft.mp3",
+      "C#2": "Cs2-soft.mp3",
+      "D#2": "Ds2-soft.mp3",
+      "F2": "F2-soft.mp3",
+      "A#2": "As2-soft.mp3",
+      "D3": "D3-soft.mp3",
+      "F3": "F3-soft.mp3",
+      "C4": "C4-soft.mp3",
+      "C#4": "Cs4-soft.mp3",
+      "D#4": "Ds4-soft.mp3",
+      "F4": "F4-soft.mp3"
+     }
+    },
+    {
+     "name": "loud",
+     "notes": {
+      "A#1": "As1-loud.mp3",
+      "C#2": "Cs2-loud.mp3",
+      "D#2": "Ds2-loud.mp3",
+      "F2": "F2-loud.mp3",
+      "A#2": "As2-loud.mp3",
+      "D3": "D3-loud.mp3",
+      "F3": "F3-loud.mp3",
+      "C4": "C4-loud.mp3",
+      "C#4": "Cs4-loud.mp3",
+      "D#4": "Ds4-loud.mp3",
+      "F4": "F4-loud.mp3"
      }
     }
    ]

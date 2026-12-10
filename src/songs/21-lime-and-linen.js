@@ -293,7 +293,7 @@ const FLUTE_VERB = automation([
 const FADE_OUT = automation([[115, 1], [116, 0.2]], { exponential: true });
 
 // Instrument levels in dB: the first place to look when balancing.
-const MIX = { guitar: -10, bass: 1, flute: 2, piano: 2, strings: -24, kick: -6, rim: -19, shaker: -30, cymbal: -26 };
+const MIX = { guitar: -10, bass: 1, flute: 2, piano: 2, strings: -18, kick: -6, rim: -19, shaker: -30, cymbal: -26 };
 
 // ── Little helpers ───────────────────────────────────────────
 const PITCH = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };

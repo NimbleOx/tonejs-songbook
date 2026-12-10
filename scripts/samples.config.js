@@ -15,7 +15,9 @@
 //
 // Each recording is levelled on its opening `level` seconds (0.4 by default, the
 // strike of a plucked or struck note); bowed and blown notes use 1.5, since a soft
-// one is still swelling at 0.4 and would be turned up too far.
+// one is still swelling at 0.4 and would be turned up too far. The soft section
+// strings and soft violin keep swelling for seconds, by different amounts note to
+// note (up to 13 dB), so those are levelled over their first 4 seconds.
 //
 // `release` (seconds) is how long a note takes to fade once let go; plucked and
 // struck instruments get a long one so they ring on as they would. `origin` says
@@ -70,7 +72,7 @@ export const INSTRUMENTS = {
   // ── Strings ──
   // VSCO names notes an octave low (its middle C is C3) for most instruments.
   strings: {
-    title: "String section: cellos low, violas in the middle, violins on top", source: "vsco", seconds: 8, level: 1.5,
+    title: "String section: cellos low, violas in the middle, violins on top", source: "vsco", seconds: 8, level: 4,
     layers: [
       { name: "soft", groups: [
         group("Strings/Cello Section/susvib", /_v1_1\.wav$/, { octave: 1, below: "D3" }),
@@ -84,8 +86,23 @@ export const INSTRUMENTS = {
       ] },
     ],
   },
+  "strings-spiccato": {
+    title: "String section, spiccato (short bounced strokes)", source: "vsco", seconds: 1, release: 0.15,
+    layers: [
+      { name: "soft", groups: [
+        group("Strings/Cello Section/spic", /_v1_RR1\.wav$/, { octave: 1, below: "D3" }),
+        group("Strings/Viola Section/spic", /_v1_rr1\.wav$/, { octave: 1, from: "D3", below: "G3" }),
+        group("Strings/Violin Section/Spic", /_v1_rr1\.wav$/, { octave: 1, from: "G3" }),
+      ] },
+      { name: "loud", groups: [
+        group("Strings/Cello Section/spic", /_v2_RR1\.wav$/, { octave: 1, below: "D3" }),
+        group("Strings/Viola Section/spic", /_v2_rr1\.wav$/, { octave: 1, from: "D3", below: "G3" }),
+        group("Strings/Violin Section/Spic", /_v2_rr1\.wav$/, { octave: 1, from: "G3" }),
+      ] },
+    ],
+  },
   violin: {
-    title: "Solo violin", source: "vsco", seconds: 6, level: 1.5,
+    title: "Solo violin", source: "vsco", seconds: 6, level: 4,
     layers: [
       { name: "soft", groups: [group("Strings/Solo Violin/Arco Vib", /_p\.wav$/)] },
       { name: "loud", groups: [group("Strings/Solo Violin/Arco Vib", /_f\.wav$/)] },
@@ -137,6 +154,13 @@ export const INSTRUMENTS = {
     layers: [
       { name: "soft", groups: [group("Brass/F Horn/sus", /_v1_1\.wav$/, { octave: 1 })] },
       { name: "loud", groups: [group("Brass/F Horn/sus", /_v3_1\.wav$/, { octave: 1 })] },
+    ],
+  },
+  trombone: {
+    title: "Tenor trombone", source: "vsco", seconds: 5, level: 1.5,
+    layers: [
+      { name: "soft", groups: [group("Brass/Tenor Trombone/sus", /_v1_1\.wav$/, { octave: 1 })] },
+      { name: "loud", groups: [group("Brass/Tenor Trombone/sus", /_v2_1\.wav$/, { octave: 1 })] },
     ],
   },
   flute: {
