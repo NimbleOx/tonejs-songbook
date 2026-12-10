@@ -235,7 +235,7 @@ function stepSong(direction) {
 
 function renderSong() {
   const { info } = current;
-  document.title = `${info.title} · Tone.js Songbook`;
+  document.title = `${info.title} · warrick.band`;
   ui.kicker.textContent = [numberOf(current) && `No. ${numberOf(current)}`, info.style].filter(Boolean).join(" · ");
   ui.title.textContent = info.title;
   ui.description.textContent = info.description ?? "";

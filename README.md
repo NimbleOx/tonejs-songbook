@@ -1,6 +1,7 @@
-# Tone.js Songbook
+# warrick.band
 
-A place to write and play songs in the browser with [Tone.js](https://tonejs.github.io/).
+Original songs written in code and played live in the browser with
+[Tone.js](https://tonejs.github.io/): a player to listen with, and a place to write new ones.
 
 ```bash
 npm install
