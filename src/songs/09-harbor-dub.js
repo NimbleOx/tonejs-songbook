@@ -13,6 +13,11 @@
 //  on every 16th note: it reads the automation lanes (levels, sends,
 //  filters) and opens the echo sends for any hit marked as a throw.
 //
+//  The drums and the guitar chops are recordings, and a recorded
+//  harmonium (a cousin of the melodica: both are blown reeds) plays the
+//  tune (see src/lib/samples.js). The bass, organ and siren are
+//  synthesized.
+//
 //  Form (bars):
 //     0  Intro     echoing chops and organ, a melodica teaser, drums
 //                  creep in muffled, a tom roll, and the bass drops in
@@ -29,6 +34,7 @@
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { automation, collector, everyStep, lineAt, sectionAt, steps } from "../lib/music.js";
+import { kit, loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Harbor Dub",
@@ -427,6 +433,13 @@ function arrange(section, bar) {
   return p;
 }
 
+// The recordings the song plays; the player loads them before it starts.
+export const load = () => Promise.all(["drums", "guitar-acoustic", "harmonium"].map(loadSamples));
+
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+// rim, toms and crash are set against the rest of their kit.
+const VOLUME = { kick: 1, snare: -8.5, rim: 0, toms: 0, hats: -23, crash: 0, chops: -16.5, melodica: -1.5 };
+
 export function createSong() {
   const { add, dispose } = collector();
   const gainTo = (destination, value = 0) => add(new Tone.Gain(value).connect(destination));
@@ -483,42 +496,14 @@ export function createSong() {
   snareOut.connect(drumEcho);
   snareOut.connect(drumSpring);
 
-  const kickSynth = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.045, octaves: 4, volume: -8,
-      envelope: { attack: 0.001, decay: 0.5, sustain: 0, release: 0.1 },
-    }).connect(drumBus),
-  );
+  // The recorded kit
+  const kick1 = add(kit("drums", { volume: VOLUME.kick }).connect(drumBus));
+  const shells = add(kit("drums", { volume: VOLUME.snare, levels: { rim: VOLUME.rim, tom: VOLUME.toms, tomLow: VOLUME.toms } }));
+  shells.connect(snareOut);
 
-  // The rimshot's "tock" (high) and the snare's body (low)
-  const stick = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.008, octaves: 2, volume: -15,
-      envelope: { attack: 0.001, decay: 0.06, sustain: 0, release: 0.05 },
-    }).connect(snareOut),
-  );
-  const snareNoise = add(
-    new Tone.NoiseSynth({ envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.05 }, volume: -16 }),
-  );
-  snareNoise.chain(add(new Tone.Filter(900, "highpass")), add(new Tone.Filter(8000, "lowpass")), snareOut);
-
-  const toms = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.05, octaves: 1.8, volume: -13,
-      envelope: { attack: 0.001, decay: 0.32, sustain: 0, release: 0.1 },
-    }).connect(snareOut),
-  );
-
-  // Hats and crash: white noise, kept out of the harsh range by filters
-  const hatSynth = add(
-    new Tone.NoiseSynth({ envelope: { attack: 0.001, decay: 0.03, sustain: 0, release: 0.03 }, volume: -27 }),
-  );
-  hatSynth.chain(add(new Tone.Filter(8000, "highpass")), drumBus);
-
-  const crashSynth = add(
-    new Tone.NoiseSynth({ envelope: { attack: 0.002, decay: 1.6, sustain: 0, release: 0.3 }, volume: -30 }),
-  );
-  crashSynth.chain(add(new Tone.Filter(5000, "highpass")), add(new Tone.Filter(10000, "lowpass")), drumBus);
+  // Hats and crash, kept out of the harsh range by a lowpass
+  const cymbals = add(kit("drums", { volume: VOLUME.hats, levels: { crash: VOLUME.crash } }));
+  cymbals.chain(add(new Tone.Filter(400, "highpass")), add(new Tone.Filter({ type: "lowpass", frequency: 8000, rolloff: -12 })), drumBus);
 
   // ── Bass: a sine sub plus a warm triangle layer with gentle drive ──
   const bassBus = add(new Tone.Gain(1).connect(out));
@@ -556,15 +541,8 @@ export function createSong() {
     bassToneLevel,
   );
 
-  // ── Guitar chops: short, muted saw stabs ───────────────────
-  const skank = add(
-    new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: "sawtooth" },
-      envelope: { attack: 0.003, decay: 0.08, sustain: 0, release: 0.03 },
-      volume: -20,
-    }),
-  );
-  skank.maxPolyphony = 6;
+  // ── Guitar chops: short, muted strums ───────────────────────
+  const skank = add(sampler("guitar-acoustic", { release: 0.04, volume: VOLUME.chops }));
   const chops = channel({ spring: 0.25 });
   skank.chain(
     add(new Tone.Filter(450, "highpass")),
@@ -585,15 +563,8 @@ export function createSong() {
   const organ = channel({ spring: 0.1 });
   organSynth.chain(organFilter, organ.input);
 
-  // ── Melodica: a filtered square with a breathy attack and vibrato ──
-  const lead = add(
-    new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: "square" },
-      envelope: { attack: 0.04, decay: 0.3, sustain: 0.8, release: 0.12 },
-      volume: -16,
-    }),
-  );
-  lead.maxPolyphony = 6;
+  // ── Melodica: a harmonium with a breathy attack and vibrato ──
+  const lead = add(sampler("harmonium", { attack: 0.03, release: 0.12, volume: VOLUME.melodica }));
   const vibrato = add(new Tone.Vibrato({ frequency: 5.4, depth: 0.03 }));
   const melody = channel({ spring: 0.3 });
   lead.chain(
@@ -622,32 +593,20 @@ export function createSong() {
 
   // ── Playing the instruments ─────────────────────────────────
   const kick = (time, velocity = 1) => {
-    kickSynth.triggerAttackRelease("B1", 0.6, time, velocity);
+    kick1.play("kick", time, velocity);
     duck(time);
   };
-  function rim(time, velocity) {
-    snareNoise.envelope.decay = 0.035;
-    snareNoise.triggerAttackRelease(0.05, time, velocity * 0.5);
-    stick.envelope.decay = 0.06;
-    stick.triggerAttackRelease("E5", 0.07, time, velocity);
-  }
-  function snare(time, velocity) {
-    snareNoise.envelope.decay = 0.2;
-    snareNoise.triggerAttackRelease(0.25, time, velocity);
-    stick.envelope.decay = 0.12;
-    stick.triggerAttackRelease("A3", 0.14, time, velocity * 0.8);
-  }
-  function hat(time, velocity, open = false) {
-    hatSynth.envelope.decay = open ? 0.18 : 0.03;
-    hatSynth.triggerAttackRelease(open ? 0.2 : 0.04, time, velocity);
-  }
-  const crash = (time, velocity) => crashSynth.triggerAttackRelease(1.8, time, velocity);
+  const rim = (time, velocity) => shells.play("rim", time, velocity);
+  const snare = (time, velocity) => shells.play("snare", time, velocity);
+  const hat = (time, velocity, open = false) => cymbals.play(open ? "hatOpen" : "hat", time, velocity);
+  const crash = (time, velocity) => cymbals.play("crash", time, velocity);
 
   function fill(time, kind) {
     if (kind === "toms") {
-      // A triplet roll down the toms across the last beat
-      ["E3", "D3", "B2", "A2", "F#2", "E2"].forEach((note, i) =>
-        toms.triggerAttackRelease(note, 0.3, time + steps((i * 2) / 3), 0.55 + i * 0.08),
+      // A triplet roll down the toms across the last beat: E D B on the
+      // rack tom, A F# E on the floor tom
+      [["tom", 5], ["tom", 3], ["tom", 0], ["tomLow", 5], ["tomLow", 2], ["tomLow", 0]].forEach(([drum, semitones], i) =>
+        shells.play(drum, time + steps((i * 2) / 3), 0.55 + i * 0.08, { rate: 2 ** (semitones / 12) }),
       );
     } else {
       // A snare roll that speeds up into 32nds and gets louder
