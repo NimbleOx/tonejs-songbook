@@ -29,6 +29,10 @@
 //                   until only the drums are left at dusk; a last kalimba note
 //                   and hum ring out over the final two bars as they fade
 //
+//  The congas, bongos, shaker and marimba are recordings (see
+//  src/lib/samples.js); the kick, hats, bell, log drum, kalimba and
+//  chant are synthesized, as house music's often are.
+//
 //  Like Gravity Well, one conductor function runs on every 16th note
 //  (at the bottom) and works everything out from (bar, step, section),
 //  so you can jump to any section and it plays right. Slow changes
@@ -45,6 +49,7 @@ import {
   sectionAt,
   steps,
 } from "../lib/music.js";
+import { kit, loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Copper Sun",
@@ -167,12 +172,14 @@ const WORDS = {
 // Congas and bongos, one token per 16th:
 //   l  low conga, open      h  high conga, open     m  high conga, muted
 //   s  slap                  b  bongo                .  rest
+// Each symbol is a recorded hand-drum hit, how fast it plays (2 is an
+// octave up) and how hard
 const CONGA = {
-  l: { low: true, note: "E3", decay: 0.26, velocity: 0.9 },
-  h: { note: "A3", decay: 0.2, velocity: 0.8 },
-  m: { note: "A3", decay: 0.05, velocity: 0.45 },
-  s: { note: "D4", decay: 0.07, velocity: 1 },
-  b: { note: "E4", decay: 0.11, velocity: 0.6 },
+  l: { hit: "congaLow", rate: 1, velocity: 0.9 }, // the low drum, open
+  h: { hit: "conga", rate: 1, velocity: 0.8 }, // the high drum, open
+  m: { hit: "conga", rate: 1, velocity: 0.45 }, // the same, muted (played softly)
+  s: { hit: "congaHigh", rate: 1, velocity: 1 }, // a slap
+  b: { hit: "congaHigh", rate: 2 ** (3 / 12), velocity: 0.6 }, // a bongo
 };
 // Two-bar patterns
 const CONGAS = {
@@ -344,6 +351,12 @@ function chordRun(section, b) {
   return { chord, starts, bars };
 }
 
+// The recordings the song plays; the player loads them before it starts.
+export const load = () => Promise.all(["hand-percussion", "marimba"].map(loadSamples));
+
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+const VOLUME = { congas: -6.5, shaker: -22.5, marimba: -13.5 };
+
 export function createSong() {
   const { add, dispose } = collector();
 
@@ -406,36 +419,16 @@ export function createSong() {
   }
   const kickFloor = (time, step, velocity = 1) => step % 4 === 0 && kick(time, velocity);
 
-  // ── Congas and bongos: tuned membranes with a quick pitch drop.
-  //    The low drum has its own synth; the high conga, slaps and
-  //    bongos share the other (one hit per step, so they never collide).
-  const congaLow = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.014,
-      octaves: 1.3,
-      envelope: { attack: 0.005, decay: 0.26, sustain: 0, release: 0.05 }, // a soft hand, not a click
-      volume: -14.5,
-    }),
-  );
-  const congaHigh = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.01,
-      octaves: 1.2,
-      envelope: { attack: 0.004, decay: 0.2, sustain: 0, release: 0.04 },
-      volume: -15.5,
-    }),
-  );
+  // ── Congas and bongos ──────────────────────────────────────
+  const hands = add(kit("hand-percussion", { volume: VOLUME.congas }));
   const congaTone = add(new Tone.Filter({ type: "highpass", frequency: 110 }));
-  congaLow.connect(congaTone);
-  congaHigh.connect(congaTone);
+  hands.connect(congaTone);
   congaTone.connect(percBus);
   congaTone.connect(send(0.12));
 
   function conga(symbol, time, velocity = 1) {
     const c = CONGA[symbol];
-    const synth = c.low ? congaLow : congaHigh;
-    synth.envelope.decay = c.decay;
-    synth.triggerAttackRelease(c.note, "16n", time, c.velocity * velocity);
+    hands.play(c.hit, time, c.velocity * velocity, { rate: c.rate });
   }
   function congas(time, bar, step, patterns, b, level = 1) {
     const n = noteAt(patterns[b % patterns.length], step);
@@ -447,17 +440,11 @@ export function createSong() {
     if (n) conga(n.symbol, time, level * (0.6 + 0.06 * (step - 8)));
   }
 
-  // ── Shaker and open hat: filtered noise, kept soft and below 7 kHz
-  //    or so, so the top end stays smooth
-  const shakerSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.004, decay: 0.05, sustain: 0, release: 0.03 },
-      volume: -30,
-    }),
-  );
-  shakerSynth.chain(
-    add(new Tone.Filter({ type: "highpass", frequency: 3000 })),
+  // ── Shaker (recorded) and open hat (filtered noise), kept soft and
+  //    below 7 kHz or so, so the top end stays smooth
+  const shaker = add(kit("hand-percussion", { volume: VOLUME.shaker }));
+  shaker.chain(
+    add(new Tone.Filter({ type: "highpass", frequency: 400 })),
     add(new Tone.Filter({ type: "lowpass", frequency: 6500 })),
     percBus,
   );
@@ -472,13 +459,13 @@ export function createSong() {
 
   function shake(time, bar, step, pattern, level = 1) {
     const v = hit(pattern, step);
-    if (v) shakerSynth.triggerAttackRelease("32n", time, level * v * (0.85 + 0.15 * hash(bar, step, 3)));
+    if (v) shaker.play("shaker", time, level * v * (0.85 + 0.15 * hash(bar, step, 3)));
   }
   // Shaker in triplets: three strokes per beat against everything else's four
   function shakeTriplets(time, step, level = 1) {
     if (step % 4 !== 0) return;
     for (let i = 0; i < 3; i++) {
-      shakerSynth.triggerAttackRelease("32n", time + steps((i * 4) / 3), level * (i === 0 ? 1 : 0.55));
+      shaker.play("shaker", time + steps((i * 4) / 3), level * (i === 0 ? 1 : 0.55));
     }
   }
   function hats(time, bar, step, pattern, level = 1) {
@@ -685,19 +672,9 @@ export function createSong() {
     sing(notes, time, steps(run.bars * 16) - 0.1, velocity, word);
   }
 
-  // ── Marimba: FM at a 4:1 ratio, short and woody (Main's counter-rhythm)
-  const marimba = add(
-    new Tone.FMSynth({
-      harmonicity: 4,
-      modulationIndex: 3,
-      oscillator: { type: "sine" },
-      modulation: { type: "sine" },
-      envelope: { attack: 0.003, decay: 0.45, sustain: 0, release: 0.1 },
-      modulationEnvelope: { attack: 0.002, decay: 0.04, sustain: 0, release: 0.04 },
-      volume: -10,
-    }),
-  );
-  const marimbaTone = add(new Tone.Filter({ type: "lowpass", frequency: 3500, rolloff: -12 }));
+  // ── Marimba: Main's counter-rhythm ─────────────────────────
+  const marimba = add(sampler("marimba", { release: 0.1, volume: VOLUME.marimba }));
+  const marimbaTone = add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -12 }));
   marimba.chain(marimbaTone, musicBus);
   marimbaTone.connect(send(0.15));
 
