@@ -121,7 +121,9 @@ Every recording is levelled when it's built, so volume 0 is about as loud on one
 instrument as another. Velocity sets how loud a note is and, where an instrument
 was recorded at more than one dynamic, which recording plays, so a soft note
 sounds soft rather than just quiet. Kits take turns between recordings of the
-same hit, so a repeated hit doesn't sound like a machine.
+same hit, so a repeated hit doesn't sound like a machine. Blue Ledger is a full
+example: a recorded kit, plucked bass, piano and muted trumpet, whose scoops and
+falls are bends.
 
 Songs built on `src/lib/arranged-song.js` choose `"piano"` as a part's preset
 instead (`sound: { chords: "piano", lead: "piano", bass: "piano" }`) and export

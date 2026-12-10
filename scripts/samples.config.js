@@ -128,10 +128,9 @@ export const INSTRUMENTS = {
   },
   "trumpet-harmon": {
     title: "Trumpet with a harmon mute", source: "vsco", seconds: 5, level: 1.5,
-    layers: [
-      { name: "soft", groups: [group("Brass/Trumpet/harmonM-sus", /_v1_rr1\.wav$/, { octave: 1 })] },
-      { name: "loud", groups: [group("Brass/Trumpet/harmonM-sus", /_v3_rr1\.wav$/, { octave: 1 })] },
-    ],
+    // Only the soft recordings: the loud ones buzz with energy right up to 20 kHz,
+    // which sounds harsh in a mix.
+    layers: [{ groups: [group("Brass/Trumpet/harmonM-sus", /_v1_rr1\.wav$/, { octave: 1 })] }],
   },
   horn: {
     title: "French horn", source: "vsco", seconds: 6, level: 1.5,

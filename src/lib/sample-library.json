@@ -478,29 +478,15 @@
    "gain": 0,
    "layers": [
     {
-     "name": "soft",
      "notes": {
-      "A#3": "As3-soft.mp3",
-      "C4": "C4-soft.mp3",
-      "D#4": "Ds4-soft.mp3",
-      "G#4": "Gs4-soft.mp3",
-      "A#4": "As4-soft.mp3",
-      "D5": "D5-soft.mp3",
-      "F5": "F5-soft.mp3",
-      "A5": "A5-soft.mp3"
-     }
-    },
-    {
-     "name": "loud",
-     "notes": {
-      "A#3": "As3-loud.mp3",
-      "C4": "C4-loud.mp3",
-      "D#4": "Ds4-loud.mp3",
-      "G#4": "Gs4-loud.mp3",
-      "A#4": "As4-loud.mp3",
-      "D5": "D5-loud.mp3",
-      "F5": "F5-loud.mp3",
-      "A5": "A5-loud.mp3"
+      "A#3": "As3.mp3",
+      "C4": "C4.mp3",
+      "D#4": "Ds4.mp3",
+      "G#4": "Gs4.mp3",
+      "A#4": "As4.mp3",
+      "D5": "D5.mp3",
+      "F5": "F5.mp3",
+      "A5": "A5.mp3"
      }
     }
    ]
