@@ -13,6 +13,8 @@ export default {
   tempo: [112, 136],
   swing: 0,
   humanize: 0.08,
+  // A drummer's timing (all of GrooVAE's) and dynamics (60% of its accents)
+  groove: { timing: 1, dynamics: 0.6 },
   scales: ["minor", "major", "minor", "dorian"],
   words: [
     ["Broken", "Highway", "Electric", "Burning", "Restless", "Midnight", "Static", "Wild", "Loaded", "Rusted",

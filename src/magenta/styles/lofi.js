@@ -11,6 +11,8 @@ export default {
   tempo: [78, 90],
   swing: 0.55,
   humanize: 0.15,
+  // A drummer's timing (all of GrooVAE's) and dynamics (60% of its accents)
+  groove: { timing: 1, dynamics: 0.6 },
   scales: ["major", "dorian", "minor", "major"],
   words: [
     ["Rainy", "Paper", "Sleepy", "Window", "Coffee", "Faded", "Polaroid", "Cloudy", "Quiet", "Tuesday",

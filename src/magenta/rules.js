@@ -164,6 +164,20 @@ export function shapeLine(raw, part, style, { rules, key }) {
 }
 
 /**
+ * A note of a line fitted to the chord under it. Magenta's hooks and bass lines
+ * are written once, in the key, but the chords change under them, so a note can
+ * land a semitone above one of the chord's (F over C major's E, say, or a flat
+ * ninth over its root). If it lands on a beat, or is held, it's heard against the
+ * chord and rubs, so it steps down onto that chord note, the way a singer would
+ * resolve it. Notes in passing are left alone, as are notes in the chord.
+ */
+export function fitToChord(note, chord) {
+  if (note.step % 4 !== 0 && note.length < 3) return note.pitch;
+  const tones = new Set([chord.bass, ...chord.notes].map(mod12));
+  return !tones.has(mod12(note.pitch)) && tones.has(mod12(note.pitch - 1)) ? note.pitch - 1 : note.pitch;
+}
+
+/**
  * A bass out of a four-on-the-floor kick's way: a note on a beat moves to the
  * off-beat after it (or goes, if that's taken). A sparse line gets the root on
  * the empty off-beats, and the off-beats are accented: the classic rolling feel.

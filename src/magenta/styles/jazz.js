@@ -16,6 +16,8 @@ export default {
   swing: 0.5, // a triplet feel
   swingOn: "8n", // on the eighth notes
   humanize: 0.12,
+  // A drummer's timing (all of GrooVAE's) and dynamics (60% of its accents)
+  groove: { timing: 1, dynamics: 0.6 },
   scales: ["major", "major", "dorian", "minor"],
   words: [
     ["Blue", "Late", "Autumn", "Smoky", "Velvet", "Lonely", "Midnight", "Sweet", "Little", "Easy",
