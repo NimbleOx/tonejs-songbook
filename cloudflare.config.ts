@@ -6,6 +6,6 @@ export default defineConfig({
   worker: {
     name: "warrick-band",
     compatibilityDate: "2026-12-10",
-    domains: ["warrick.band"],
+    domains: ["warrick.band", "www.warrick.band"],
   },
 });
