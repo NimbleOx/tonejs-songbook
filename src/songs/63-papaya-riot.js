@@ -738,9 +738,10 @@ export function createSong() {
     const b = sb % 8;
     const chord = chordAt(section);
     const last = isLastBar(section);
+    const fillIn = last && step >= 8; // the toms get the end of the last bar
     if (sb === 0 && step === 0) crash(time, 0.6);
     // Claps and the woodblock join for the second time round
-    beat(time, bar, step, { snares: last && step >= 8 ? 0 : 1, claps: sb >= 8 ? 0.8 : 0, conga: sb >= 8 ? "B" : "A", block: sb >= 8 });
+    beat(time, bar, step, { snares: fillIn ? 0 : 1, claps: sb >= 8 && !fillIn ? 0.8 : 0, conga: sb >= 8 ? "B" : "A", block: sb >= 8 });
     bassline(time, bar, step, pick(BASS.hook, sb), chord, 0.5, 1.1);
     tune(time, bar, step, HOOK, b * 16 + step, 1);
     if (sb >= 8) brassPart(time, bar, step, "tags", b, chord);
@@ -770,16 +771,17 @@ export function createSong() {
     riseGain.gain.rampTo(0.9 * progress ** 1.6, steps(1), time);
     riseFilter.frequency.rampTo(320 * 2 ** (progress * 3.3), steps(1), time);
 
+    // Snare roll: on the beat, then 8ths, then 16ths
+    const every = (long ? [4, 4, 4, 4, 2, 2, 1, 1] : [4, 2, 1, 1])[sb];
+    if (step % every === 0) snare(time, Math.min(1, 0.35 + progress * 0.65));
+
     // The kick: carries on for half of the short build; in the long one it
     // comes back muffled (DRUM_CUTOFF) with a pulsing sub, then both drop out.
+    // It comes after the snare, so its deeper duck wins.
     const drive = long ? sb < 6 : sb < 2;
     if (drive && hit(KICK, step)) kick(time, 0.8 + progress * 0.2);
     if (drive && long) bassline(time, bar, step, BASS.pulse, chord, 0, 0.55 + progress * 0.3);
     if (drive && !long) bassline(time, bar, step, pick(BASS.hook, sb), chord, 0.45);
-
-    // Snare roll: on the beat, then 8ths, then 16ths
-    const every = (long ? [4, 4, 4, 4, 2, 2, 1, 1] : [4, 2, 1, 1])[sb];
-    if (step % every === 0) snare(time, Math.min(1, 0.35 + progress * 0.65));
     shaker.play("shaker", time + late(5, bar, step, 22), SHAKER[step % 4] * (0.6 + progress * 0.4));
     if (hit(CLAVES, step)) claves.play("claves", time + late(4, bar, step, 23), 0.8);
 
