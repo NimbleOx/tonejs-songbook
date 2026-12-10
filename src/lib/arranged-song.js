@@ -2,8 +2,12 @@
 // (voicings, melodies, bass rhythms and section orchestration) live in the scores.
 import * as Tone from "tone";
 import { collector, everyStep, hit, lineAt, sectionAt, steps } from "./music.js";
+import { loadSamples, sampler } from "./samples.js";
 
 const PRESETS = {
+  // Recorded: a real grand piano (see samples.js). Its filter only follows the
+  // sections' brightness; the recording itself already has the right tone.
+  piano: { samples: "piano", release: .8, cutoff: 9000, ceiling: 10000, volume: 6.5 },
   felt: { wave: "custom", partials: [1, .35, .14, .06], attack: .008, decay: 1.8, sustain: .12, release: .8, cutoff: 2400, volume: -14 },
   electric: { fm: true, harmonicity: 2, index: 1.8, attack: .004, decay: 1.6, sustain: .16, release: .7, cutoff: 3800, volume: -5 },
   guitar: { fm: true, harmonicity: 1, index: 2.4, attack: .003, decay: .65, sustain: .08, release: .25, cutoff: 3300, volume: -4 },
@@ -19,6 +23,32 @@ const PRESETS = {
 const up = (note, semitones) => Tone.Frequency(note).transpose(semitones).toNote();
 const grid = (text) => text.replace(/[\s|]/g, "");
 
+// Parts that take a preset name. "bass" is optional: without it the bass is the
+// MonoSynth below; with it (bass: "piano", say) that preset plays the bass line.
+const PARTS = ["chords", "lead", "accent", "pad", "bass"];
+
+/** Loads the recorded instruments a score's sound uses, if any. */
+export function loadArrangement(score) {
+  const names = new Set(PARTS.map((part) => PRESETS[score.sound[part]]?.samples).filter(Boolean));
+  return Promise.all([...names].map(loadSamples));
+}
+
+function makeVoice(p, volume) {
+  if (p.samples) return sampler(p.samples, { release: p.release, volume });
+  const synthOptions = {
+    oscillator: p.partials ? { type: "custom", partials: p.partials } : { type: p.wave ?? "sine" },
+    envelope: { attack: p.attack, decay: p.decay, sustain: p.sustain, release: p.release, decayCurve: "linear" },
+    volume,
+  };
+  if (p.fm) Object.assign(synthOptions, {
+    harmonicity: p.harmonicity, modulationIndex: p.index, modulation: { type: "sine" },
+    modulationEnvelope: { attack: .002, decay: .2, sustain: .1, release: .2 },
+  });
+  const synth = new Tone.PolySynth(p.fm ? Tone.FMSynth : Tone.Synth, synthOptions);
+  synth.maxPolyphony = 24;
+  return synth;
+}
+
 function instruments(options) {
   const { add, dispose } = collector();
   const out = add(new Tone.Gain(options.level ?? .85));
@@ -32,33 +62,33 @@ function instruments(options) {
   const voices = {};
   for (const [part, fallback, pan] of [["chords", "electric", -.18], ["lead", "reed", .08], ["accent", "mallet", .32], ["pad", "strings", -.08]]) {
     const p = PRESETS[options[part] ?? fallback];
-    const synthOptions = {
-      oscillator: p.partials ? { type: "custom", partials: p.partials } : { type: p.wave ?? "sine" },
-      envelope: { attack: p.attack, decay: p.decay, sustain: p.sustain, release: p.release, decayCurve: "linear" },
-      volume: p.volume + (options[`${part}Volume`] ?? (part === "accent" ? -3 : 0)),
-    };
-    if (p.fm) Object.assign(synthOptions, {
-      harmonicity: p.harmonicity, modulationIndex: p.index, modulation: { type: "sine" },
-      modulationEnvelope: { attack: .002, decay: .2, sustain: .1, release: .2 },
-    });
-    const synth = add(new Tone.PolySynth(p.fm ? Tone.FMSynth : Tone.Synth, synthOptions));
-    synth.maxPolyphony = 24;
+    const synth = add(makeVoice(p, p.volume + (options[`${part}Volume`] ?? (part === "accent" ? -3 : 0))));
     const filter = add(new Tone.Filter({ frequency: p.cutoff, type: "lowpass", Q: .6, rolloff: -12 }));
     const panner = add(new Tone.Panner(pan));
     synth.chain(filter, panner, out);
     send(panner, room, part === "pad" ? .8 : .4);
     if (part === "chords" && options.chordEcho) send(panner, echo, options.chordEcho);
     if (part === "accent" || part === "lead") send(panner, echo, options.echo ?? .3);
-    voices[part] = { synth, filter, cutoff: p.cutoff };
+    voices[part] = { synth, filter, cutoff: p.cutoff, ceiling: p.ceiling ?? 5500 };
   }
   const bassGain = add(new Tone.Gain(1).connect(out));
-  const bass = add(new Tone.MonoSynth({
-    oscillator: { type: options.bassWave ?? "triangle" },
-    filter: { type: "lowpass", Q: options.bassResonance ?? .6, rolloff: -24 },
-    filterEnvelope: { attack: .005, decay: .15, sustain: .25, release: .12, baseFrequency: 140, octaves: 2, ...options.bassFilterEnvelope },
-    envelope: { attack: .008, decay: .22, sustain: .45, release: .14 }, volume: options.bassVolume ?? -15,
-  }).connect(bassGain));
-  voices.bass = { synth: bass };
+  if (options.bass) {
+    // A preset plays the bass line (a piano's left hand, say). Here bassVolume
+    // adjusts the preset's volume, like leadVolume does for the lead.
+    const p = PRESETS[options.bass];
+    const synth = add(makeVoice(p, p.volume + (options.bassVolume ?? 0)));
+    const panner = add(new Tone.Panner(-.25));
+    synth.chain(add(new Tone.Filter({ frequency: Math.min(p.cutoff, 5500), type: "lowpass", Q: .6, rolloff: -12 })), panner, bassGain);
+    send(panner, room, .3);
+    voices.bass = { synth };
+  } else {
+    voices.bass = { synth: add(new Tone.MonoSynth({
+      oscillator: { type: options.bassWave ?? "triangle" },
+      filter: { type: "lowpass", Q: options.bassResonance ?? .6, rolloff: -24 },
+      filterEnvelope: { attack: .005, decay: .15, sustain: .25, release: .12, baseFrequency: 140, octaves: 2, ...options.bassFilterEnvelope },
+      envelope: { attack: .008, decay: .22, sustain: .45, release: .14 }, volume: options.bassVolume ?? -15,
+    }).connect(bassGain)) };
+  }
   const kick = add(new Tone.MembraneSynth({ pitchDecay: .025, octaves: 5,
     envelope: { attack: .002, decay: .24, sustain: 0, release: .06 }, volume: options.kickVolume ?? -13,
   }).connect(out));
@@ -96,7 +126,7 @@ function instruments(options) {
     mix(section, progress, remaining, time) {
       const brightness = (section.brightness ?? 1) + (section.open ?? 0) * progress;
       for (const part of ["chords", "lead", "pad"]) {
-        voices[part].filter.frequency.rampTo(Math.min(5500, voices[part].cutoff * brightness), steps(1), time);
+        voices[part].filter.frequency.rampTo(Math.min(voices[part].ceiling, voices[part].cutoff * brightness), steps(1), time);
       }
       out.gain.rampTo((options.level ?? .85) * Math.min(1, Math.max(0, remaining / 2)), steps(1), time);
     },

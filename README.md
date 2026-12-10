@@ -89,6 +89,37 @@ export function createSong() {
 }
 ```
 
+### Recorded instruments
+
+Synths are good at synth sounds, but a piano built from oscillators sounds like a
+cheap keyboard. For real instruments, play recordings with `Tone.Sampler`. They
+live in `public/samples/` (each folder has a README with its source and license),
+and `src/lib/samples.js` loads them.
+
+A song that uses samples also exports `load()`, and the player waits for it before
+calling `createSong()`. The samples download the first time; after that every
+rebuild (Stop, a section jump, a save) reuses them, so they play at once:
+
+```js
+import { loadSamples, sampler } from "../lib/samples.js";
+
+export const load = () => loadSamples("piano");
+
+export function createSong() {
+  const piano = sampler("piano", { release: 0.8 }).toDestination();
+  // piano.triggerAttackRelease(["C4", "E4", "G4"], "2n", time, 0.6);
+}
+```
+
+Songs built on `src/lib/arranged-song.js` choose `"piano"` as a part's preset
+instead (`sound: { chords: "piano", lead: "piano", bass: "piano" }`) and export
+`load = () => loadArrangement(score)`. Ink on the Platform is the example.
+
+So far there's one instrument: **piano**, the Salamander Grand Piano (a Yamaha C5) by
+Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), about 2 MB.
+It has one velocity layer, so playing harder makes a note louder but not brighter.
+Anything licensed CC BY needs a credit in the page footer, as the piano has.
+
 ## The player
 
 The player sits at the top of the page, with every song in a grid below it.
@@ -155,6 +186,7 @@ The list lives in `src/tags.js`. A tag that isn't in it still works; it shows up
 - `src/songs/`: the music. Start here.
 - `src/lib/arranged-song.js`: shared instruments and score playback for songs 33–47. Individual song files hold their voicings, melodies, grooves and arrangements.
 - `src/lib/music.js`: helpers for songs (drum and note grids, sections, cleanup).
+- `src/lib/samples.js` and `public/samples/`: recorded instruments (see Recorded instruments).
 - `src/library.js`: finds the song files.
 - `src/tags.js`: the tags, in groups.
 - `src/main.js`: the player (song list, transport, sections, live reload).
@@ -249,7 +281,7 @@ synth.triggerAttackRelease("C4", "8n", time); // note, length, when
 | `Tone.FMSynth`, `Tone.AMSynth` | Bells, electric piano, metallic tones |
 | `Tone.MembraneSynth` | Kick drums, toms |
 | `Tone.NoiseSynth` | Snares, hi-hats, risers |
-| `Tone.Sampler` | Playing your own audio samples |
+| `Tone.Sampler` | Real instruments from recordings (see Recorded instruments) |
 
 **Effects** go between an instrument and the output:
 
