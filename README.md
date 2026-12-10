@@ -188,6 +188,16 @@ which writes both the bass line and the hook. They're about 18 MB each, download
 Google's storage the first time you press Play. Writing a song's themes then takes about
 two seconds.
 
+Rock, jazz, hip-hop and lo-fi also run [GrooVAE](https://magenta.withgoogle.com/groovae)
+(`groovae_2bar_humanize`, about 16 MB), which learned from drummers playing an electronic
+kit. It reads only where a drum pattern's hits are, after the style's rules have shaped it,
+and says how a drummer would play each one: how early or late (on average within a fifth of a
+16th, at most half of one) and how hard. The player takes all of its timing and
+60% of its accents, measured against each drum's own average so the mix stays balanced
+(`groove` in a style; `humanize()` in `models.js`). Its answer is its most likely one, so a
+song keeps the same feel every time. It adds no swing of its own: the swung styles keep
+Tone's.
+
 The electronic styles play on synths, like the songs. The others play recorded instruments
 (`src/magenta/samples.js`), downloaded the first time a song needs them, 1-5 MB a style:
 
@@ -241,6 +251,12 @@ phrase, chosen from the style's own (synthwave's big tom fills, lo-fi's gaps).
   written by the rules alone, a walking line (the root on 1, notes of the scale above it,
   and on 4 a step into the next chord's root).
 - **Hook**: moved into the key and the style's register, with the style's note lengths.
+- **Fitting the chords**: the hook and Magenta's bass lines are written once, in the key,
+  and the chords change under them. A note held, or on a beat, that lands a semitone above a
+  note of the chord (F over C major's E, a flat ninth over the root) steps down onto it
+  (`fitToChord()` in `rules.js`). Measured over two songs a style, that was 6-23% of such
+  hook notes (hip-hop the most) and up to 9% of bass notes; none rub now. The grids draw a
+  moved note in orange.
 - **Chords**: written by the rules alone, from the scale (Magenta's melody model doesn't
   do chords), in the style's voicing: sevenths for techno, rootless ninths for house,
   ninths for lo-fi, triads with a doubled root for synthwave, triads for hip-hop's horns,
@@ -263,11 +279,13 @@ phrase, chosen from the style's own (synthwave's big tom fills, lo-fi's gaps).
   chords underlined.
 - **Swing**: house and hip-hop a little, lo-fi a lot (Tone's transport swing on 16ths);
   jazz swings its eighths to a triplet feel, and moves Magenta's melody onto them. Every
-  style but techno and synthwave also varies its velocities slightly, as a player would.
+  style but techno and synthwave also varies its velocities slightly, as a player would,
+  and rock, jazz, hip-hop and lo-fi play their drums with GrooVAE's feel (above).
 
 The grids show what each part is playing right now and who wrote it: teal for Magenta,
 orange for the rules, outlines for what Magenta wrote and the rules left out (and, on the
-drums, for drums that are resting). Press R to switch the rules off and hear Magenta's
+drums, for drums that are resting). Drums played with GrooVAE's feel are drawn where they
+land, a little off the grid, and as loud as they're played. Press R to switch the rules off and hear Magenta's
 patterns as written. Change the key or tempo and the address keeps them; Wildness (how far
 Magenta's themes stray) applies to the next new song.
 
@@ -298,7 +316,7 @@ Things to know about Magenta:
 - `src/visualizers.js`: the pictures above the transport (Bars, Scope, Waterfall, Halo).
 - `index.html` and `src/style.css`: the page.
 - `magenta/index.html` and `src/magenta/`: the Magenta page. `models.js` loads the models
-  and asks them for patterns, `random.js` turns a song number into repeatable randomness,
+  and asks them for patterns (and GrooVAE for a drummer's feel), `random.js` turns a song number into repeatable randomness,
   `song.js` plans a song and works out its mix, `arrange.js` holds the two song forms,
   `styles/` the eight styles, `rules.js` the rules they share, `rig.js` the instruments,
   `samples.js` the recorded instruments, `engine.js` plays the arrangement, and `main.js` runs the page.

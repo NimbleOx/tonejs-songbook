@@ -3,11 +3,11 @@
 import * as Tone from "tone";
 import { VISUALIZERS, createVisuals } from "../visualizers.js";
 import { createPlayer } from "./engine.js";
-import { STEPS, load } from "./models.js";
+import { STEPS, isLoaded, load } from "./models.js";
 import { newSeed } from "./random.js";
 import { createRig } from "./rig.js";
 import { loadStyleSamples, samplesLoaded, samplesSize } from "./samples.js";
-import { NOTE_NAMES, SCALES, chordsFor, rootOf } from "./rules.js";
+import { NOTE_NAMES, SCALES, chordsFor, fitToChord, rootOf } from "./rules.js";
 import { chordAt, mixAt, passAt, planSong, sectionAt, writeMaterial } from "./song.js";
 import { STYLES, styleById } from "./styles/index.js";
 import "../style.css";
@@ -194,8 +194,17 @@ function ensureMaterial(target = song) {
     if (target !== song) return;
     setStatus("Magenta is writing the drums…");
     const material = await writeMaterial(target.seed, target.style, target.wildness, (done) => {
-      const next = { drums: "bass line", bass: "hook" }[done];
-      if (next && target === song) setStatus(`Magenta is writing the ${next}…`);
+      if (target !== song) return;
+      if (done === "drums" && target.style.groove) {
+        setStatus(
+          isLoaded("groove")
+            ? "GrooVAE is playing the drums like a drummer…"
+            : "Downloading GrooVAE, Magenta's drummer model (about 16 MB, only the first time)…",
+        );
+        return;
+      }
+      const next = { drums: "bass line", groove: "bass line", bass: "hook" }[done];
+      if (next) setStatus(`Magenta is writing the ${next}…`);
     });
     target.material = material;
     if (target === song) {
@@ -260,6 +269,7 @@ function loadSong({ style, seed, key, bpm, wildness }) {
   if (audio) transport().bpm.value = settings.bpm;
   if (modelsReady) ensureMaterial().catch(() => {});
   if (modelsReady) loadStyleSamples(style).catch(() => {}); // ready by the time it's needed
+  if (modelsReady && style.groove) load("groove").catch(() => {}); // the same
 }
 
 // Another song: a new number, or the same number in another style
@@ -486,6 +496,7 @@ function describe(id, mix) {
   if (!part.pattern || !sounding) return id === "drums" && part.roll ? "A roll" : "Resting";
   const extras = [
     id === "bass" && part.mode === "follow" && "following the chords",
+    id === "drums" && song.material.drums[part.pattern]?.groove && "with a drummer's feel (GrooVAE)",
     id === "drums" && part.fill && `${FILL_NAMES[part.fill]} to end the phrase`,
     id === "drums" && part.roll && "a roll",
     id === "hook" && part.octave && "doubled an octave up",
@@ -585,12 +596,14 @@ function drawDrums(ctx, w, h, shaped, layers) {
     ctx.globalAlpha = 1;
     for (const hit of shaped?.hits ?? []) {
       if (hit.voice !== voice) continue;
+      // Where it lands: GrooVAE's feel plays some hits a little early or late
+      const left = x(hit.step) + (hit.late ?? 0) * width;
       if (on) {
         ctx.fillStyle = fill(hit.source, hit.velocity * layers[voice]);
-        ctx.fillRect(x(hit.step) + 2, y + 2, width - 4, rowHeight - 4);
+        ctx.fillRect(left + 2, y + 2, width - 4, rowHeight - 4);
       } else {
         ctx.strokeStyle = `rgba(${COLORS[hit.source]}, 0.35)`;
-        ctx.strokeRect(x(hit.step) + 2.5, y + 2.5, width - 5, rowHeight - 5);
+        ctx.strokeRect(left + 2.5, y + 2.5, width - 5, rowHeight - 5);
       }
     }
     for (const miss of shaped?.dropped ?? []) {
@@ -655,9 +668,24 @@ function draw() {
     if (id === "drums") drawDrums(ctx, w, h, shaped, part.layers);
     else {
       const asWritten = part.pattern && (part.mode === "line" || part.mode === "follow" || id === "hook");
-      drawLine(ctx, w, h, asWritten ? shaped : null, id, asWritten ? part.level : 0);
+      // (A bass that follows the chords is drawn as written, before it's moved)
+      const notes = id === "hook" || part.mode === "line" ? fitted(shaped) : shaped;
+      drawLine(ctx, w, h, asWritten ? notes : null, id, asWritten ? part.level : 0);
     }
   }
+}
+
+// A line as it plays in this 2-bar loop: a note that would rub against its
+// bar's chord moved onto it, drawn as the rules' work
+function fitted(shaped) {
+  if (!shaped || !settings.rules || !player) return shaped;
+  const first = Math.floor(currentBar() / 2) * 2;
+  const notes = shaped.notes.map((n) => {
+    const chord = player.chords[chordAt(song, first + Math.floor(n.step / 16), settings.key).degree];
+    const pitch = fitToChord(n, chord);
+    return pitch === n.pitch ? n : { ...n, pitch, source: "rule" };
+  });
+  return { ...shaped, notes };
 }
 
 // ── Visualizer ──────────────────────────────────────────────

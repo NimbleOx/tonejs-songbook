@@ -11,6 +11,8 @@ export default {
   tempo: [86, 96],
   swing: 0.3,
   humanize: 0.1,
+  // A drummer's timing (all of GrooVAE's) and dynamics (60% of its accents)
+  groove: { timing: 1, dynamics: 0.6 },
   scales: ["minor", "minor", "dorian", "phrygian"],
   words: [
     ["Concrete", "Golden", "Midnight", "Uptown", "Cold", "Brick", "Smoke", "Iron", "Late", "Crooked",
@@ -96,7 +98,7 @@ export default {
   sound: {
     room: { size: 0.5, dampening: 2400, level: 0.18 },
     echo: { time: "8n.", feedback: 0.3 },
-    master: { lowpass: 9000 },
+    master: { lowpass: 9000, trim: 0.74 }, // room for GrooVAE's accents
     kit: { samples: "break-kit", kick: -5, snare: -7, closed: -18, room: 0.2 },
     kick: { note: "A1", pitchDecay: 0.05, octaves: 3, decay: 0.3, volume: -6 },
     snare: { volume: -14, decay: 0.15 },

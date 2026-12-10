@@ -4,7 +4,7 @@
 // whole mix out from the bar it's on, so playback can start anywhere.
 import * as Tone from "tone";
 import { STEPS } from "./models.js";
-import { FILLS, chordsFor, fold, moveInKey, rollHit, rootOf, shapeDrums, shapeLine } from "./rules.js";
+import { FILLS, chordsFor, fitToChord, fold, moveInKey, rollHit, rootOf, shapeDrums, shapeLine } from "./rules.js";
 import { chordAt, mixAt } from "./song.js";
 
 const DEGREES = [0, 1, 2, 3, 4, 5, 6];
@@ -17,6 +17,19 @@ const jitter = (n, salt) => {
 };
 const SALT = { kick: 1, snare: 2, clap: 3, rim: 4, closed: 5, open: 6, tom: 7, ride: 8 };
 
+// A drum pattern played with GrooVAE's feel, as much of it as the style asks
+// for: each hit `late` (in 16ths, kept under half of one so hits stay in order),
+// and played harder or softer than written by its accent
+function playLike(hits, groove, amount) {
+  if (!groove || !amount) return;
+  for (const hit of hits) {
+    const feel = groove.get(`${hit.voice}:${hit.step}`);
+    if (!feel) continue;
+    hit.late = Math.max(-0.45, Math.min(0.45, feel.late * amount.timing));
+    hit.velocity = Math.max(0.1, Math.min(1, hit.velocity * (1 + amount.dynamics * (feel.accent - 1))));
+  }
+}
+
 export function createPlayer(firstRig, { onStep = () => {}, onEnd = () => {} } = {}) {
   let rig = firstRig;
   const transport = Tone.getTransport();
@@ -26,6 +39,15 @@ export function createPlayer(firstRig, { onStep = () => {}, onEnd = () => {} } =
   let shapes = new Map(); // "hook:A2" → that pattern shaped by the rules, indexed by step
   let chords = [];
   let ended = false;
+  const lastHit = {}; // when each drum last played
+
+  // A drum, never before its last hit: a synthesized drum can't go back in
+  // time, and a hit played early by GrooVAE could land before a roll's
+  function drum(voice, time, velocity, pitch) {
+    const when = Math.max(time, (lastHit[voice] ?? 0) + 0.001);
+    lastHit[voice] = when;
+    rig.drum(voice, when, velocity, pitch);
+  }
 
   function shaped(part, name) {
     if (!song?.material || !name) return null;
@@ -33,6 +55,7 @@ export function createPlayer(firstRig, { onStep = () => {}, onEnd = () => {} } =
     if (!shapes.has(id)) {
       const raw = song.material[part][name];
       const result = part === "drums" ? shapeDrums(raw, song.style, settings) : shapeLine(raw, part, song.style, settings);
+      if (part === "drums") playLike(result.hits, raw.groove, song.style.groove);
       result.byStep = Array.from({ length: STEPS }, () => []);
       for (const event of result.hits ?? result.notes) result.byStep[event.step].push(event);
       shapes.set(id, result);
@@ -89,10 +112,11 @@ export function createPlayer(firstRig, { onStep = () => {}, onEnd = () => {} } =
     for (const hit of shaped("drums", drums.pattern)?.byStep[at] ?? []) {
       if (fill && hit.voice !== "kick") continue;
       const velocity = hit.velocity * (drums.layers[hit.voice] ?? 0);
-      if (velocity > 0) rig.drum(hit.voice, time, feel(velocity, SALT[hit.voice]), hit.pitch);
+      const when = time + (hit.late ?? 0) * sixteenth;
+      if (velocity > 0) drum(hit.voice, when, feel(velocity, SALT[hit.voice]), hit.pitch);
     }
-    for (const [s, voice, velocity, pitch] of fill ?? []) if (s === step) rig.drum(voice, time, velocity, pitch);
-    if (drums.roll && rollHit(drums.roll, step)) rig.drum(drums.rollVoice, time, 0.3 + 0.55 * mix.progress);
+    for (const [s, voice, velocity, pitch] of fill ?? []) if (s === step) drum(voice, time, velocity, pitch);
+    if (drums.roll && rollHit(drums.roll, step)) drum(drums.rollVoice, time, 0.3 + 0.55 * mix.progress);
     if (mix.impact) rig.drum("impact", time, 0.8);
 
     // Bass: as written, following the chords, holding their roots, pulsing
@@ -108,17 +132,20 @@ export function createPlayer(firstRig, { onStep = () => {}, onEnd = () => {} } =
       if (step % 4 === 0) rig.bass(walk(mix, n, step), sixteenth * 3.7, time, feel(step === 0 ? 0.85 : 0.72, 9));
     } else {
       for (const note of shaped("bass", bass.pattern)?.byStep[at] ?? []) {
-        const pitch = bass.mode === "follow" ? follow(note.pitch, chord) : note.pitch;
+        const moved = bass.mode === "follow" ? follow(note.pitch, chord) : note.pitch;
+        const pitch = settings.rules ? fitToChord({ ...note, pitch: moved }, chord) : moved;
         rig.bass(pitch, note.length * sixteenth * 0.85, time, feel(note.velocity, 9));
       }
     }
 
-    // Hook, with its octave-up double at the height of the song
+    // Hook, fitted to the chord under it, with its octave-up double at the
+    // height of the song
     for (const note of shaped("hook", mix.hook.pattern)?.byStep[at] ?? []) {
+      const pitch = settings.rules ? fitToChord(note, chord) : note.pitch;
       const length = note.length * sixteenth * 0.8;
       const velocity = feel(note.velocity, 10);
-      rig.hook(note.pitch, length, time, velocity);
-      if (mix.hook.octave) rig.hook(note.pitch + 12, length, time, velocity * mix.hook.octave);
+      rig.hook(pitch, length, time, velocity);
+      if (mix.hook.octave) rig.hook(pitch + 12, length, time, velocity * mix.hook.octave);
     }
 
     // Chords: held (pads), or played in the song's rhythm

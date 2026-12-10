@@ -6,7 +6,8 @@
 //             changes a band would make to it as the song goes on
 //   material  Magenta's patterns for each part: a theme (A), a variation on it
 //             (A2), a second theme grown from the first (B), a variation on
-//             that (B2), and a morph from A to B in three steps (AB1-AB3)
+//             that (B2), and a morph from A to B in three steps (AB1-AB3); in
+//             some styles, a drummer's feel for the drums, from GrooVAE
 //   mixAt()   the arrangement: what every part does on every 16th note,
 //             worked out by the style's arranger (arrange.js)
 //
@@ -14,9 +15,9 @@
 // and change around them, so it hangs together: theme A first, a morph from A
 // into B in the middle, theme B at the height of it.
 import { restingMix } from "./arrange.js";
-import { ideas, morph, variations } from "./models.js";
+import { humanize, ideas, morph, variations } from "./models.js";
 import { random } from "./random.js";
-import { isDiminished, pickBest } from "./rules.js";
+import { isDiminished, pickBest, shapeDrums } from "./rules.js";
 
 export const PARTS = ["drums", "bass", "hook"];
 const MODEL = { drums: "drums", bass: "melody", hook: "melody" };
@@ -68,8 +69,35 @@ export async function writeMaterial(seed, style, wildness, onPart = () => {}) {
     const [AB1, AB2, AB3] = await morph(model, A, B, 4);
     material[part] = { A, A2, B, B2, AB1, AB2, AB3 };
     onPart(part);
+    if (part === "drums" && style.groove) {
+      await giveFeel(material.drums, style);
+      onPart("groove");
+    }
   }
   return material;
+}
+
+/**
+ * A drummer's feel for each drum pattern, from GrooVAE: by drum and step, how
+ * late the hit lands (in 16ths) and how much harder or softer than that drum's
+ * average it's played. It reads the patterns as the style's rules shape them, so
+ * the feel fits what plays.
+ */
+async function giveFeel(patterns, style) {
+  const names = Object.keys(patterns);
+  const shaped = names.map((name) => shapeDrums(patterns[name], style, { rules: true }).hits);
+  const feels = await humanize(shaped);
+  names.forEach((name, p) => {
+    const hits = shaped[p].map((hit, i) => ({ hit, feel: feels[p][i] })).filter(({ feel }) => feel);
+    const average = {};
+    for (const voice of new Set(hits.map(({ hit }) => hit.voice))) {
+      const levels = hits.filter(({ hit }) => hit.voice === voice).map(({ feel }) => feel.velocity);
+      average[voice] = levels.reduce((sum, v) => sum + v, 0) / levels.length;
+    }
+    patterns[name].groove = new Map(
+      hits.map(({ hit, feel }) => [`${hit.voice}:${hit.step}`, { late: feel.late, accent: feel.velocity / average[hit.voice] }]),
+    );
+  });
 }
 
 // ── The arrangement ─────────────────────────────────────────
@@ -110,7 +138,6 @@ export function mixAt(song, bar, step) {
   return c.mix;
 }
 
-/** Which of the song's four chords is playing in this part of a section */
 // Bridges, as scale degrees: away from the home chord, ending on the dominant
 // (in major, [3, 4, 2, 5] is IV - V - iii - vi, and [5, 3, 4, 4] is vi - IV - V - V)
 const BRIDGES = [[3, 4, 2, 5], [5, 3, 4, 4], [3, 5, 4, 4], [5, 4, 3, 4], [3, 0, 4, 4], [1, 3, 4, 4]];
