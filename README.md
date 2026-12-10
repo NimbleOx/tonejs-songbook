@@ -89,6 +89,86 @@ export function createSong() {
 }
 ```
 
+### Recorded instruments
+
+Synths are good at synth sounds, but a piano or a string section built from
+oscillators sounds like a cheap keyboard. For real instruments, play recordings.
+They live in `public/samples/` (each folder has a README with its source and
+license), and `src/lib/samples.js` plays them.
+
+Most songs play their acoustic instruments this way: drums, pianos, strings,
+guitars, brass, mallets and hand percussion. What is meant to sound like a machine
+stays synthesized: most basses, leads and synth pads in the electronic songs, the
+drum-machine kicks, hats and claps of house and techno, and every sound in
+Gravity Well, Neon Causeway, Acid Cathedral and Cartridge.
+
+A song that uses samples also exports `load()`, and the player waits for it before
+calling `createSong()`. The samples download the first time; after that every
+rebuild (Stop, a section jump, a save) reuses them, so they play at once:
+
+```js
+import { kit, loadSamples, sampler } from "../lib/samples.js";
+
+export const load = () => Promise.all(["piano", "drums"].map(loadSamples));
+
+export function createSong() {
+  // Instruments with notes take the same calls as a PolySynth
+  const piano = sampler("piano", { release: 0.8 }).toDestination();
+  // piano.triggerAttackRelease(["C4", "E4", "G4"], "2n", time, 0.6);
+
+  // Kits play named hits; levels set them against each other, in dB
+  const drums = kit("drums", { volume: -6, levels: { hatPedal: -8 } }).toDestination();
+  // drums.play("snare", time, 0.7);
+  // drums.play("tom", time, 0.8, { rate: 0.8 }); // rate retunes a hit
+}
+```
+
+Every recording is levelled when it's built, so volume 0 is about as loud on one
+instrument as another. Velocity sets how loud a note is and, where an instrument
+was recorded at more than one dynamic, which recording plays, so a soft note
+sounds soft rather than just quiet. Kits take turns between recordings of the
+same hit, so a repeated hit doesn't sound like a machine. Blue Ledger is a full
+example: a recorded kit, plucked bass, piano and muted trumpet, whose scoops and
+falls are bends.
+
+Songs built on `src/lib/arranged-song.js` choose recorded presets by name instead
+(`sound: { chords: "piano", lead: "piano", bass: "piano" }`) and export
+`load = () => loadArrangement(score)`. The recorded presets are `piano`, `felt` (the
+same piano, darkened), `strings` (also every song's pad), `guitar` (steel strings),
+`nylon`, `marimba`, `vibes`, `trumpet`, `horn` and `clarinet`. `mallet`, `brass` and
+`reed` are their synthesized counterparts, kept for songs that want a machine's
+sound, as are `electric`, `glass`, `organ`, `analog` and `pluck`. `kit: true` plays
+the drums on the recorded kit, and an object swaps single drums for other hits:
+Red Mesa Wire's `kit: { rim: "hand-percussion/congaHigh", hat: "hand-percussion/shaker" }`.
+Ink on the Platform is the example.
+
+The instruments (their names are what `sampler()` and `kit()` take):
+
+| Kind | Instruments |
+| --- | --- |
+| Keys | `piano`, `harmonium` (also a stand-in for bandoneon) |
+| Strings | `strings` (a section: cellos, violas, violins), `strings-spiccato` (the section's short bounced strokes), `violin` (solo), `contrabass` (bowed), `contrabass-pizz` (plucked: jazz and tango bass), `harp`, `guitar-nylon`, `guitar-acoustic` |
+| Brass and wind | `trumpet`, `trumpet-harmon` (muted), `horn`, `trombone`, `flute`, `clarinet`, `bassoon` |
+| Tuned percussion | `marimba`, `vibraphone`, `glockenspiel`, `timpani` |
+| Kits | `drums` (kick, snare, ghost, rim, hat, hatOpen, hatPedal, tom, tomLow, ride, bell, crash), `orchestral-percussion` (bassDrum, cymbals, snare, gong), `hand-percussion` (cajonBass, cajonTone, cajonSlap, claps, clap, shaker, woodblock, claves, anvil, frameDrum, frameDrumMuted, handBell, conga, congaLow, congaHigh) |
+
+`src/lib/sample-library.json` lists every file, note and dynamic.
+
+The recordings come from the [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)
+and the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) (both
+CC0), the Salamander Grand Piano by Alexander Holm (CC BY 3.0), and
+[tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) by Nicholaus
+Brosowsky (CC BY 3.0) for the guitars and harmonium. Anything licensed CC BY needs a
+credit in the page footer.
+
+**Adding or changing one:** `scripts/samples.config.js` says which recordings each
+instrument uses, pinned to a commit of its source. `npm run samples -- <name>`
+(it needs [ffmpeg](https://ffmpeg.org/)) downloads them, trims the silence in front
+so notes land on the beat, checks each note's pitch against its file name, levels
+them, writes mono MP3s to `public/samples/<name>/` and updates the library. Run
+`npm run samples -- --list` first to see which files it would take and how big the
+result will be. Keep the total small: every song that uses an instrument downloads it.
+
 ## The player
 
 The player sits at the top of the page, with every song in a grid below it.
@@ -155,6 +235,8 @@ The list lives in `src/tags.js`. A tag that isn't in it still works; it shows up
 - `src/songs/`: the music. Start here.
 - `src/lib/arranged-song.js`: shared instruments and score playback for songs 33–47. Individual song files hold their voicings, melodies, grooves and arrangements.
 - `src/lib/music.js`: helpers for songs (drum and note grids, sections, cleanup).
+- `src/lib/samples.js`, `src/lib/sample-library.json` and `public/samples/`: recorded instruments,
+  built by `scripts/build-samples.mjs` from `scripts/samples.config.js` (see Recorded instruments).
 - `src/library.js`: finds the song files.
 - `src/tags.js`: the tags, in groups.
 - `src/main.js`: the player (song list, transport, sections, live reload).
@@ -249,7 +331,7 @@ synth.triggerAttackRelease("C4", "8n", time); // note, length, when
 | `Tone.FMSynth`, `Tone.AMSynth` | Bells, electric piano, metallic tones |
 | `Tone.MembraneSynth` | Kick drums, toms |
 | `Tone.NoiseSynth` | Snares, hi-hats, risers |
-| `Tone.Sampler` | Playing your own audio samples |
+| `Tone.Sampler` | Real instruments from recordings (see Recorded instruments) |
 
 **Effects** go between an instrument and the output:
 

@@ -1,4 +1,4 @@
-import { createArrangement } from "../lib/arranged-song.js";
+import { createArrangement, loadArrangement } from "../lib/arranged-song.js";
 
 // F# minor dub techno. Short chords leave space for dotted-eighth echoes;
 // a sparse three-note hook only becomes a complete melody after the breakdown.
@@ -40,4 +40,5 @@ export const score = {
     air: { bass: "r---------------", comp: "x.........o.....", chordLength: 4 },
   },
 };
+export const load = () => loadArrangement(score);
 export const createSong = () => createArrangement(info, score);

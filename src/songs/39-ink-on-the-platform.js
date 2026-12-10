@@ -1,7 +1,8 @@
-import { createArrangement } from "../lib/arranged-song.js";
+import { createArrangement, loadArrangement } from "../lib/arranged-song.js";
 
 // Chamber miniature, G minor. A four-note falling line stays recognisable
 // while the piano's register and the harmony move around it. No drum kit.
+// Both hands are a recorded grand piano; the strings are still synthesized.
 export const info = {
   title: "Ink on the Platform", style: "Chamber piano", bpm: 72, swing: 0,
   description: "A handwritten G-minor piano theme, soft string replies and a Bb-major clearing; the final page returns to the opening with a gentler ending.",
@@ -16,7 +17,7 @@ export const info = {
   ],
 };
 export const score = {
-  sound: { chords: "felt", lead: "felt", accent: "strings", room: .8, echo: .08, leadVolume: 1, bassVolume: -24 }, strum: .02, arpLength: 2.5,
+  sound: { chords: "piano", lead: "piano", bass: "piano", accent: "strings", room: .8, echo: .08, leadVolume: 2.5, bassVolume: -8, accentVolume: -.5, padVolume: -3 }, strum: .02, arpLength: 2.5,
   harmony: {
     A: ["G2 Bb3 D4 F4 A4", "Eb2 Bb3 D4 G4 Bb4", "Bb1 Bb3 D4 F4 A4", "F2 A3 C4 F4 G4", "C2 G3 Bb3 D4 Eb4", "G2 G3 Bb3 D4 F4", "A1 G3 A3 C4 Eb4", "D2 F#3 A3 C4 Eb4"],
     B: ["Bb1 A3 C4 D4 F4", "F2 A3 C4 F4 G4", "G2 Bb3 D4 F4 A4", "D2 A3 D4 F4 A4", "Eb2 G3 Bb3 D4 F4", "C2 G3 Bb3 D4 Eb4", "F2 A3 C4 Eb4 G4", "D2 A3 C4 F#4 A4"],
@@ -39,4 +40,5 @@ export const score = {
     rush: { bass: "r-----f-o-----f-", comp: "x...o.x...o.x...", chordLength: 3 },
   },
 };
+export const load = () => loadArrangement(score);
 export const createSong = () => createArrangement(info, score);

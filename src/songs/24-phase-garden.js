@@ -32,6 +32,10 @@
 //  The pattern doesn't fit the bar: 12 sixteenths is three beats, so it
 //  starts in a different place in each of three bars. That's on purpose.
 //
+//  The instruments are recordings (src/lib/samples.js): marimba,
+//  vibraphone, clarinet and a shaker. The library has no bass clarinet,
+//  so a bassoon plays its pulses.
+//
 //  Like the other songs, one function (the conductor, at the bottom)
 //  runs on every 16th note and works everything out from the position,
 //  so playback can start at any section. The phase itself is an
@@ -41,6 +45,7 @@
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { automation, collector, everyStep, hit, sectionAt, steps } from "../lib/music.js";
+import { kit, loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Phase Garden",
@@ -61,6 +66,9 @@ export const info = {
     { name: "Return", start: 116, pattern: "A", anchor: 116 },
   ],
 };
+
+// The recordings the ensemble plays; the player loads them before the song starts.
+export const load = () => Promise.all(["marimba", "vibraphone", "clarinet", "bassoon", "hand-percussion"].map(loadSamples));
 
 // ── The patterns ─────────────────────────────────────────────
 // One note per 16th, "." is a rest. Pattern A is three beats long: three
@@ -170,9 +178,12 @@ const MARIMBA_R = automation([[4, 0], [8, 1], [76, 1], [79.5, 0], [81, 0], [81.5
 // opening sounds close, then back a little when the vibes and clarinets join.
 const MARIMBAS = automation([[0, 1.25], [16, 1.25], [20, 1.1], [40, 1.1], [44, 0.9], [80, 0.95]]);
 
+// Instrument levels in dB: the first place to look when balancing.
+const VOLUME = { marimba: -11, low: -13, vibes: -15.5, highClarinet: -8, lowClarinet: -4.5, bassClarinet: -3.5, shaker: -21.5 };
+
 // Marimba brightness (lowpass, Hz): the garden opens up in the Bloom
 const MARIMBA_TONE = automation(
-  [[0, 2600], [16, 3000], [44, 3400], [68, 4000], [80, 3300], [96, 3700], [116, 3600], [140, 2800], [148, 1600]],
+  [[0, 3500], [16, 4000], [44, 4500], [68, 5500], [80, 4500], [96, 5000], [116, 4800], [140, 3800], [148, 2200]],
   { exponential: true },
 );
 // Marimba reverb send: a soft room, a little wetter as it all thins out
@@ -285,134 +296,67 @@ export function createSong() {
   const reverb = add(new Tone.Reverb({ decay: 3.4, preDelay: 0.025 }).connect(reverbTone));
   const send = (amount) => add(new Tone.Gain(amount).connect(reverb));
 
-  // ── Marimbas: FM with the modulator two octaves up (where a marimba
-  //    bar's first overtone is). The modulation dies within a few dozen
-  //    milliseconds, so each note starts with a soft wooden knock and
-  //    rings on as a pure tone.
-  //    (Tone's exponential decays are quick: a decay of 3 s dies away
-  //    in well under a second.)
-  //    Both share a lowpass that keeps the mallets from getting bright.
-  //    R is tuned 5 cents sharp, so in unison you hear two instruments.
-  const MARIMBA = {
-    harmonicity: 4,
-    modulationIndex: 1.5,
-    oscillator: { type: "sine" },
-    modulation: { type: "sine" },
-    envelope: { attack: 0.004, decay: 3, sustain: 0, release: 0.5 },
-    modulationEnvelope: { attack: 0.002, decay: 0.15, sustain: 0, release: 0.05 },
-  };
-  const marimbaTone = add(new Tone.Filter({ type: "lowpass", frequency: 2600, rolloff: -24 }).connect(music));
+  // ── Marimbas: two recorded marimbas sharing a lowpass that keeps
+  //    the mallets from getting bright. R is tuned 5 cents sharp (a bend
+  //    held for the whole note), so in unison you hear two instruments.
+  const marimbaTone = add(new Tone.Filter({ type: "lowpass", frequency: 3500, rolloff: -12 }).connect(music));
   const marimbaSpace = send(MARIMBA_SPACE(0));
   marimbaTone.connect(marimbaSpace);
 
-  function marimba(pan, detune) {
+  function marimba(pan, cents) {
     const level = add(new Tone.Gain(MARIMBAS(0)));
     level.chain(add(new Tone.Panner(pan)), marimbaTone);
-    const synth = add(
-      new Tone.PolySynth({
-        voice: Tone.FMSynth,
-        maxPolyphony: 14, // a note lives about 1.2 s: ten 16ths, plus room
-        volume: -12,
-        options: { ...MARIMBA, detune },
-      }).connect(level),
-    );
+    const bars = add(sampler("marimba", { volume: VOLUME.marimba }).connect(level));
+    const tuning = cents ? { bend: [[0, cents]] } : {};
+    const synth = { triggerAttackRelease: (note, length, time, velocity) => bars.triggerAttackRelease(note, length, time, velocity, tuning) };
     return { synth, level };
   }
   const left = marimba(-0.55, 0);
   const right = marimba(0.55, 5);
 
-  // ── Low marimba: the same idea an octave or two down, with a longer
-  //    ring. Soft pulses on the root (and sometimes the fifth). ──────
-  const lowTone = add(new Tone.Filter({ type: "lowpass", frequency: 1400, rolloff: -12 }).connect(music));
+  // ── Low marimba: soft pulses on the root (and sometimes the fifth).
+  //    Its lowest notes (B1 to E2) are below the recorded marimba's F2,
+  //    played from that, slowed down. ─────────────────────────────────
+  const lowTone = add(new Tone.Filter({ type: "lowpass", frequency: 2500, rolloff: -12 }).connect(music));
   lowTone.connect(send(0.12));
-  const lowMarimba = add(
-    new Tone.PolySynth({
-      voice: Tone.FMSynth,
-      maxPolyphony: 6,
-      volume: -12,
-      options: {
-        ...MARIMBA,
-        modulationIndex: 1,
-        envelope: { attack: 0.005, decay: 3, sustain: 0, release: 0.8 },
-        modulationEnvelope: { attack: 0.003, decay: 0.2, sustain: 0, release: 0.05 },
-      },
-    }).connect(lowTone),
-  );
+  const lowMarimba = add(sampler("marimba", { volume: VOLUME.low }).connect(lowTone));
 
-  // ── Vibraphone: FM like the marimba, but the bright overtone lasts
-  //    longer, and a linear decay lets each note ring for seconds (like
-  //    holding the pedal down). The motor's tremolo makes the chords
-  //    shimmer. ────────────────────────────────────────────────────
+  // ── Vibraphone: each note rings for seconds (like holding the pedal
+  //    down), and the motor's tremolo makes the chords shimmer. ───────
   const vibesGain = add(new Tone.Gain(1).connect(music));
   vibesGain.connect(send(0.4));
   const vibesTremolo = add(new Tone.Tremolo({ frequency: 4.8, depth: 0.35, spread: 50 }).connect(vibesGain).start());
-  const vibesTone = add(new Tone.Filter({ type: "lowpass", frequency: 4500, rolloff: -12 }).connect(vibesTremolo));
-  const vibes = add(
-    new Tone.PolySynth({
-      voice: Tone.FMSynth,
-      maxPolyphony: 20, // two overlapping chords plus a run
-      volume: -21,
-      options: {
-        harmonicity: 4,
-        modulationIndex: 1.1,
-        oscillator: { type: "sine" },
-        modulation: { type: "sine" },
-        envelope: { attack: 0.005, decay: 3.5, decayCurve: "linear", sustain: 0.2, release: 1.5, releaseCurve: "linear" },
-        modulationEnvelope: { attack: 0.004, decay: 0.35, sustain: 0, release: 0.3 },
-      },
-    }).connect(vibesTone),
-  );
+  const vibesTone = add(new Tone.Filter({ type: "lowpass", frequency: 5500, rolloff: -12 }).connect(vibesTremolo));
+  const vibes = add(sampler("vibraphone", { release: 1.5, volume: VOLUME.vibes }).connect(vibesTone));
 
-  // ── Clarinets: a square wave (odd harmonics, like a clarinet) or a
-  //    softer triangle, lowpassed, with a slow attack. Each long tone
-  //    swells and fades (the "hairpin" gain); the level gain follows
-  //    the automation. ────────────────────────────────────────────
-  function clarinet({ type, cutoff, pan, volume, attack, space }) {
+  // ── Clarinets: each long tone swells and fades (the "hairpin" gain);
+  //    the level gain follows the automation. A tone longer than the
+  //    recording (5 s) fades early, like a player taking a breath. ────
+  function clarinet({ cutoff, pan, volume, space }) {
     const level = add(new Tone.Gain(0));
     level.chain(add(new Tone.Panner(pan)), music);
     level.connect(send(space));
     const swell = add(new Tone.Gain(0.5).connect(level));
     const tone = add(new Tone.Filter({ type: "lowpass", frequency: cutoff, rolloff: -12 }).connect(swell));
-    const synth = add(
-      new Tone.Synth({
-        oscillator: { type },
-        envelope: { attack, decay: 0.5, sustain: 0.85, release: 0.8 },
-        portamento: 0.05,
-        volume,
-      }).connect(tone),
-    );
+    const synth = add(sampler("clarinet", { attack: 0.15, release: 0.8, volume }).connect(tone));
     return { synth, level, swell };
   }
-  const highClarinet = clarinet({ type: "square", cutoff: 2300, pan: 0.25, volume: -22, attack: 0.3, space: 0.35 });
-  const lowClarinet = clarinet({ type: "triangle", cutoff: 1900, pan: -0.25, volume: -17, attack: 0.5, space: 0.35 });
+  const highClarinet = clarinet({ cutoff: 4500, pan: 0.25, volume: VOLUME.highClarinet, space: 0.35 });
+  const lowClarinet = clarinet({ cutoff: 3500, pan: -0.25, volume: VOLUME.lowClarinet, space: 0.35 });
 
-  // ── Bass clarinet: short low notes that breathe in and out over two
-  //    bars, like players taking turns on one long breath ───────────
+  // ── Bass clarinet (a bassoon): short low notes that breathe in and
+  //    out over two bars, like players taking turns on one long breath ─
   const bassGain = add(new Tone.Gain(1).connect(music));
   bassGain.connect(send(0.12));
-  const bassTone = add(new Tone.Filter({ type: "lowpass", frequency: 650, rolloff: -24, Q: 0.7 }).connect(bassGain));
-  const bassClarinet = add(
-    new Tone.Synth({
-      oscillator: { type: "square" },
-      envelope: { attack: 0.025, decay: 0.12, sustain: 0.6, release: 0.09 },
-      volume: -16,
-    }).connect(bassTone),
-  );
+  const bassTone = add(new Tone.Filter({ type: "lowpass", frequency: 1500, rolloff: -12 }).connect(bassGain));
+  const bassClarinet = add(sampler("bassoon", { attack: 0.02, release: 0.09, volume: VOLUME.bassClarinet }).connect(bassTone));
 
-  // ── Shaker: soft noise in a band around 3.4 kHz, steeply cut above
-  //    5.5 kHz so it stays smooth ───────────────────────────────────
+  // ── Shaker, steeply cut above 6 kHz so it stays smooth ─────────────
   const shakerGain = add(new Tone.Gain(0));
   shakerGain.chain(add(new Tone.Panner(0.3)), music);
   shakerGain.connect(send(0.12));
-  const shakerTone = add(new Tone.Filter({ type: "lowpass", frequency: 5500, rolloff: -24 }).connect(shakerGain));
-  const shakerBand = add(new Tone.Filter({ type: "bandpass", frequency: 3400, Q: 0.9 }).connect(shakerTone));
-  const shaker = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.006, decay: 0.05, sustain: 0, release: 0.03 },
-      volume: -18,
-    }).connect(shakerBand),
-  );
+  const shakerTone = add(new Tone.Filter({ type: "lowpass", frequency: 6000, rolloff: -24 }).connect(shakerGain));
+  const shaker = add(kit("hand-percussion", { levels: { shaker: VOLUME.shaker } }).connect(shakerTone));
 
   // ── Playing things ──────────────────────────────────────────
   const human = (n, salt) => 0.9 + 0.1 * hash(n, 0, salt); // a little life in the velocities
@@ -506,7 +450,7 @@ export function createSong() {
 
   function shake(time, n, step, position) {
     if (SHAKER(position) < 0.01) return;
-    shaker.triggerAttackRelease(0.04, time, SHAKE[step % 4] * (0.85 + 0.15 * hash(n, 0, 5)));
+    shaker.play("shaker", time, SHAKE[step % 4] * (0.85 + 0.15 * hash(n, 0, 5)));
   }
 
   // The last chord: vibes with a high E on top, the low A, and marimba

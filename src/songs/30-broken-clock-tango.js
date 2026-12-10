@@ -36,9 +36,15 @@
 //  into the tempo. Like Gravity Well, one conductor (at the bottom) runs
 //  on every 16th note and works everything out from (bar, step,
 //  section), so you can start at any section and it plays right.
+//
+//  The band is recorded (src/lib/samples.js): a harmonium stands in for
+//  the bandoneón (both are free reeds), with a solo violin, a pizzicato
+//  double bass and a grand piano. The clocks, the chicharra and the
+//  golpe stay synthesized: they're sound effects, not instruments.
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { automation, collector, everyStep, hit, lineAt, sectionAt, steps } from "../lib/music.js";
+import { loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Tango for a Broken Clock",
@@ -58,6 +64,9 @@ export const info = {
     { name: "Final", start: 92, type: "final", plan: "final" },
   ],
 };
+
+// The recordings the band plays; the player loads them before the song starts.
+export const load = () => Promise.all(["harmonium", "violin", "contrabass-pizz", "piano"].map(loadSamples));
 
 // ── Harmony ──────────────────────────────────────────────────
 // root:  the double bass note (the piano's left hand doubles it an octave up)
@@ -285,16 +294,15 @@ const PLANS = {
 // The accelerando in the Final: the piano's chords every n sixteenths, bar by bar
 const ACCEL = [2, 2, 4 / 3, 4 / 3, 1, 1, 1, 1];
 
-// The bandoneón's reed: a narrow pulse wave (30%), nasal like a free reed.
-// partials[n-1] = |2·sin(nπd)/(nπ)| for a pulse of duty cycle d.
-const REED = Array.from({ length: 32 }, (_, i) => Math.abs((2 * Math.sin((i + 1) * Math.PI * 0.3)) / ((i + 1) * Math.PI)));
+// Instrument levels in dB: the first place to look when balancing.
+const VOLUME = { melody: -1, stab: -7, hold: -14, violin: -2.5, piano: -14, bass: -8 };
 
 // ── Automation ───────────────────────────────────────────────
 const BANDO_CUTOFF = automation(
-  [[0, 2300], [8, 2300], [12, 3300], [35, 3300], [36, 2500], [56, 2600], [72, 3200], [76, 3500], [92, 3900], [112, 3900], [114, 1800]],
+  [[0, 3500], [8, 3500], [12, 5000], [35, 5000], [36, 3800], [56, 4000], [72, 4800], [76, 5200], [92, 5800], [112, 5800], [114, 2700]],
   { exponential: true },
 );
-const PIANO_CUTOFF = automation([[0, 3000], [36, 2200], [56, 2800], [76, 3400], [92, 4000]], { exponential: true });
+const PIANO_CUTOFF = automation([[0, 4500], [36, 3300], [56, 4200], [76, 5000], [92, 6000]], { exponential: true });
 // The reverb: a big dark room in the quiet parts, drier when the band plays
 const ROOM = automation([[0, 1.3], [11, 1.2], [12, 0.85], [35, 0.85], [36, 1.3], [55, 1.2], [56, 0.9], [76, 0.75], [111, 0.85], [112, 1.4]]);
 // The clocks: up front when they're the story, further back under the band
@@ -380,55 +388,27 @@ export function createSong() {
   }
 
   // ── Bandoneón ───────────────────────────────────────────────
-  // Two slightly detuned reeds (a narrow pulse and a saw) for melodies,
-  // plus two chord voices: short biting stabs and long breathing chords.
-  // All of it goes through a "reed box": a wide bandpass (the nasal
-  // honk) in parallel with a little low body, then a lowpass.
+  // A recorded harmonium, three ways: melodies, short biting stabs and
+  // long breathing chords. All of it goes through a little "reed box":
+  // a touch of nasal honk, then a lowpass.
   const bandoIn = add(new Tone.Gain(1));
-  const bandoHighpass = add(new Tone.Filter(130, "highpass"));
-  const reed = add(new Tone.Filter({ type: "bandpass", frequency: 1250, Q: 0.6 }));
-  const body = add(new Tone.Filter({ type: "lowpass", frequency: 700, rolloff: -12 }));
-  const bodyLevel = add(new Tone.Gain(0.55));
-  const bandoTone = add(new Tone.Filter({ type: "lowpass", frequency: 2300, rolloff: -24 }));
+  const bandoTone = add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -12 })); // see BANDO_CUTOFF
   const bandoPan = add(new Tone.Panner(-0.18));
-  bandoIn.connect(bandoHighpass);
-  bandoHighpass.chain(reed, bandoTone);
-  bandoHighpass.chain(body, bodyLevel, bandoTone);
-  bandoTone.chain(bandoPan, out);
+  bandoIn.chain(
+    add(new Tone.Filter(130, "highpass")),
+    add(new Tone.Filter({ type: "peaking", frequency: 1250, Q: 0.8, gain: 3 })),
+    bandoTone,
+    bandoPan,
+    out,
+  );
   bandoPan.connect(toRoom(0.22));
 
   // The bellows: long notes swell, like a slowly pulled bellows
   const bellowsGain = add(new Tone.Gain(1).connect(bandoIn));
-  const reedVoice = (oscillator, detune, volume) =>
-    add(
-      new Tone.Synth({
-        oscillator,
-        detune,
-        envelope: { attack: 0.03, decay: 0.2, sustain: 0.82, release: 0.1 },
-        volume,
-      }).connect(bellowsGain),
-    );
-  const bandoA = reedVoice({ type: "custom", partials: REED }, -6, -12.5);
-  const bandoB = reedVoice({ type: "sawtooth" }, 6, -16.5);
-
-  const bandoStab = add(
-    new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: "fatsquare", count: 3, spread: 14 },
-      envelope: { attack: 0.006, decay: 0.12, sustain: 0.5, release: 0.07 },
-      volume: -18,
-    }).connect(bandoIn),
-  );
-  bandoStab.maxPolyphony = 24;
-
+  const reeds = add(sampler("harmonium", { attack: 0.02, release: 0.1, volume: VOLUME.melody }).connect(bellowsGain));
+  const bandoStab = add(sampler("harmonium", { release: 0.07, volume: VOLUME.stab }).connect(bandoIn));
   const holdLevel = add(new Tone.Gain(1).connect(bandoIn));
-  const bandoHold = add(
-    new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: "fatsquare", count: 3, spread: 10 },
-      envelope: { attack: 0.12, decay: 0.3, sustain: 0.9, release: 0.45 },
-      volume: -22,
-    }).connect(holdLevel),
-  );
-  bandoHold.maxPolyphony = 16; // a chord releasing + the next one + headroom
+  const bandoHold = add(sampler("harmonium", { attack: 0.1, release: 0.45, volume: VOLUME.hold }).connect(holdLevel));
 
   function bellows(time, duration) {
     const g = bellowsGain.gain;
@@ -441,12 +421,11 @@ export function createSong() {
     }
   }
 
-  // One melody note on both reeds. Short notes are clipped for bite.
+  // One melody note. Short notes are clipped for bite.
   function bando(time, note, length, velocity) {
-    if (!claim(bandoA, time)) return;
+    if (!claim(reeds, time)) return;
     const duration = steps(length) * (length <= 2 ? 0.7 : 0.93);
-    bandoA.triggerAttackRelease(note, duration, time, velocity);
-    bandoB.triggerAttackRelease(note, duration, time, velocity);
+    reeds.triggerAttackRelease(note, duration, time, velocity);
     bellows(time, duration);
   }
 
@@ -491,44 +470,28 @@ export function createSong() {
   }
 
   // ── Violin ──────────────────────────────────────────────────
-  // A saw shaped by two body resonances, a gentle top, and vibrato that
-  // blooms on long notes. "~" notes slide (portamento) from the last one.
-  const violin = add(
-    new Tone.Synth({
-      oscillator: { type: "sawtooth" },
-      envelope: { attack: 0.07, decay: 0.3, sustain: 0.85, release: 0.22 },
-      volume: -16.5,
-    }),
-  );
-  const vibrato = add(new Tone.Vibrato({ frequency: 5.6, depth: 0 }));
+  // A recorded violin, with its own vibrato. "~" notes slide from the
+  // last one: the recording starts at the old pitch and bends into place.
+  const violin = add(sampler("violin", { attack: 0.02, release: 0.22, volume: VOLUME.violin }));
   const violinLevel = add(new Tone.Gain(1)); // bowed tremolo and the last fade
   const violinPan = add(new Tone.Panner(0.22));
   violin.chain(
     add(new Tone.Filter(220, "highpass")),
-    add(new Tone.Filter({ type: "peaking", frequency: 520, Q: 1.4, gain: 4 })),
-    add(new Tone.Filter({ type: "peaking", frequency: 2600, Q: 1.2, gain: 1 })),
-    // two steep lowpasses: a saw's high notes are otherwise the brightest thing in the mix
-    add(new Tone.Filter({ type: "lowpass", frequency: 3200, rolloff: -24 })),
-    add(new Tone.Filter({ type: "lowpass", frequency: 3200, rolloff: -24 })),
-    vibrato,
+    add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -12 })),
     violinLevel,
     violinPan,
     out,
   );
   violinPan.connect(toRoom(0.3));
 
+  let lastFiddle = null; // the violin's last note (midi), to slide from
   function fiddle(time, note, length, velocity, slide = false) {
     if (!claim(violin, time)) return;
     const duration = steps(length) * 0.96;
-    violin.portamento = slide ? 0.14 : 0.02;
-    violin.triggerAttackRelease(note, duration, time, velocity);
-    const d = vibrato.depth;
-    d.cancelAndHoldAtTime(time);
-    d.linearRampToValueAtTime(0.015, time + 0.04);
-    if (duration > 0.4) {
-      d.linearRampToValueAtTime(0.03, time + 0.22);
-      d.linearRampToValueAtTime(0.17, time + Math.min(duration, 1));
-    }
+    const from = lastFiddle;
+    lastFiddle = midi(note);
+    const bend = slide && from !== null && from !== lastFiddle ? [[0, (from - lastFiddle) * 100], [0.14, 0]] : undefined;
+    violin.triggerAttackRelease(note, duration, time, velocity, { bend });
   }
 
   // autoSlide: slide into long notes after a leap (for the themes, which
@@ -548,22 +511,10 @@ export function createSong() {
     for (let i = 1; i <= 4; i++) g.linearRampToValueAtTime(i % 2 ? 0.45 : 1, time + steps(i / 4));
   }
 
-  // ── Piano ───────────────────────────────────────────────────
-  // FM with a 1:1 ratio: bright on the hammer, mellowing as it decays.
-  const pianoTone = add(new Tone.Filter({ type: "lowpass", frequency: 3000, rolloff: -12 }));
+  // ── Piano: a recorded grand ─────────────────────────────────
+  const pianoTone = add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -12 }));
   const pianoPan = add(new Tone.Panner(0.08));
-  const piano = add(
-    new Tone.PolySynth(Tone.FMSynth, {
-      harmonicity: 1,
-      modulationIndex: 2.2,
-      oscillator: { type: "sine" },
-      modulation: { type: "sine" },
-      envelope: { attack: 0.003, decay: 1.6, sustain: 0, release: 0.25 },
-      modulationEnvelope: { attack: 0.003, decay: 0.35, sustain: 0.15, release: 0.25 },
-      volume: -18.5,
-    }),
-  );
-  piano.maxPolyphony = 40; // the accelerando and tremolos stack up short notes
+  const piano = add(sampler("piano", { release: 0.25, volume: VOLUME.piano }));
   piano.chain(add(new Tone.Filter(45, "highpass")), pianoTone, pianoPan, out);
   pianoPan.connect(toRoom(0.25));
 
@@ -583,18 +534,9 @@ export function createSong() {
     if (n) piano.triggerAttackRelease(tr(clean(n.note), octave), steps(n.length) * 0.9, time, velocity * accent(step));
   }
 
-  // ── Double bass, pizzicato ──────────────────────────────────
-  // A saw through a filter that opens and closes fast: the "thump".
-  const bass = add(
-    new Tone.MonoSynth({
-      oscillator: { type: "sawtooth" },
-      filter: { type: "lowpass", rolloff: -24, Q: 1.4 },
-      envelope: { attack: 0.009, decay: 0.8, sustain: 0, release: 0.12 },
-      filterEnvelope: { attack: 0.006, decay: 0.14, sustain: 0.15, release: 0.12, baseFrequency: 110, octaves: 2.6 },
-      volume: -12.5,
-    }),
-  );
-  bass.chain(add(new Tone.Filter(32, "highpass")), out);
+  // ── Double bass, pizzicato: a recording ─────────────────────
+  const bass = add(sampler("contrabass-pizz", { release: 0.12, volume: VOLUME.bass }));
+  bass.chain(add(new Tone.Filter(32, "highpass")), add(new Tone.Filter({ type: "lowpass", frequency: 2000, rolloff: -12 })), out);
 
   function pluck(time, note, velocity = 0.9, length = 4) {
     if (claim(bass, time)) bass.triggerAttackRelease(note, steps(length) * 0.95, time, velocity);

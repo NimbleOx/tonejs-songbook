@@ -20,6 +20,9 @@
 //                 floating lift (bars 96-99), a quick rebuild, a final run
 //   112  Outro    the piano returns, the beat sinks, home on F major
 //
+//  The piano is a recording (see src/lib/samples.js); the rest is the
+//  synthesizers future bass is made of.
+//
 //  Like Gravity Well, one function (the conductor, at the bottom) runs
 //  on every 16th note and works everything out from (bar, step,
 //  section), so playback can start at any section. Slow changes are
@@ -27,6 +30,7 @@
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { automation, collector, everyStep, hit, lineAt, noteAt, sectionAt, steps } from "../lib/music.js";
+import { loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Paper Lanterns",
@@ -452,6 +456,12 @@ function cellAt(pattern, step) {
   return cells.get(pattern)[step % 16];
 }
 
+// The recordings the song plays; the player loads them before it starts.
+export const load = () => loadSamples("piano");
+
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+const VOLUME = { piano: -8 };
+
 export function createSong() {
   const { add, dispose } = collector();
 
@@ -725,23 +735,9 @@ export function createSong() {
     if (n) chopNote(n.note, time, steps(n.length), velocity);
   }
 
-  // ── Piano: soft FM (the brightness fades fast, like a felt hammer) ──
-  const piano = add(
-    new Tone.PolySynth({
-      voice: Tone.FMSynth,
-      maxPolyphony: 8,
-      volume: -11,
-      options: {
-        harmonicity: 1,
-        modulationIndex: 2.5,
-        oscillator: { type: "sine" },
-        modulation: { type: "sine" },
-        envelope: { attack: 0.003, decay: 1.6, sustain: 0, release: 0.4 },
-        modulationEnvelope: { attack: 0.003, decay: 0.35, sustain: 0.1, release: 0.4 },
-      },
-    }),
-  );
-  const pianoTone = add(new Tone.Filter({ type: "lowpass", frequency: 3200 }));
+  // ── Piano: played softly, a little darkened ────────────────
+  const piano = add(sampler("piano", { release: 0.4, volume: VOLUME.piano }));
+  const pianoTone = add(new Tone.Filter({ type: "lowpass", frequency: 4500, rolloff: -12 }));
   const pianoLevel = add(new Tone.Gain(1)); // see PIANO_LEVEL
   piano.chain(pianoTone, pianoLevel, out);
   send(pianoLevel, reverb, 0.45);

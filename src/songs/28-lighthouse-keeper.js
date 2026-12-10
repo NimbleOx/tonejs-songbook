@@ -21,6 +21,11 @@
 //    bar 128  Dawn           one last hit, the collapse, the arpeggio alone,
 //                            and a final chord
 //
+//  The clean guitar, glockenspiel, strings and drums are recordings
+//  (see src/lib/samples.js). The tremolo guitars, the bass guitar, the
+//  brushes and the swells are synthesized: the library has no electric
+//  guitars or brushes.
+//
 //  Two melodies tell the story: THEME (the light, D major), first on the
 //  glockenspiel and finally on the guitars, and STORM_THEME (B minor).
 //  Loudness climbs section by section, from about -22 dB RMS to about -14
@@ -30,6 +35,7 @@
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { automation, collector, everyStep, hit, lineAt, noteAt, sectionAt, steps } from "../lib/music.js";
+import { kit as recordedKit, loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Lighthouse Keeper",
@@ -220,7 +226,7 @@ const RIM = { watch: ".... .... .... x...", swell: ".... .... x... ..o." };
 // The arpeggio is the whole song in Lamp (growing a little), then steps back as layers arrive
 const ARP_LEVEL = automation([[0, 0.9], [16, 1], [40, 0.95], [48, 0.82], [64, 0.62], [96, 0.55], [128, 0.55], [130, 0.95]]);
 const ARP_CUTOFF = automation(
-  [[0, 1700], [16, 2100], [40, 2400], [64, 3000], [96, 3800], [128, 3800], [134, 2400], [144, 1500]],
+  [[0, 3000], [16, 3500], [40, 4000], [64, 4500], [96, 5500], [128, 5500], [134, 4000], [144, 2600]],
   { exponential: true },
 );
 // Echo feedback: drenched when the guitar is alone, tighter when it's busy
@@ -228,7 +234,7 @@ const ECHO = automation([[0, 0.4], [8, 0.48], [16, 0.45], [40, 0.42], [64, 0.35]
 // Strings fade in through the Swell, open up, and fall away at Dawn
 const STRINGS_LEVEL = automation([[40, 0], [44, 0.6], [56, 0.75], [64, 0.85], [96, 1], [128, 1], [133, 0], [139, 0], [140, 0.6]]);
 const STRINGS_CUTOFF = automation(
-  [[40, 600], [56, 1200], [64, 1900], [96, 2800], [128, 2800], [133, 1000], [144, 900]],
+  [[40, 1200], [56, 2000], [64, 3000], [96, 4200], [128, 4200], [133, 1800], [144, 1500]],
   { exponential: true },
 );
 const BASS_LEVEL = automation([[16, 0.7], [32, 0.8], [40, 0.8], [64, 0.85], [96, 1], [130, 1], [140, 0.6]]);
@@ -317,6 +323,16 @@ function thirdBelow(note) {
   return frequencies.get(key);
 }
 
+// The recordings the song plays; the player loads them before it starts.
+export const load = () => Promise.all(["guitar-acoustic", "glockenspiel", "strings", "drums"].map(loadSamples));
+
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+// rim, toms, bell and crash are set against the rest of their kit.
+const VOLUME = {
+  guitar: -2, glock: -18, strings: -12,
+  kick: -1, shells: -6, rim: 0, toms: 0.5, cymbals: -14.5, bell: 0, crash: 0,
+};
+
 export function createSong() {
   const { add, dispose } = collector();
 
@@ -356,26 +372,13 @@ export function createSong() {
   echoReturn.connect(toReverb(0.25));
   const toEcho = (amount) => add(new Tone.Gain(amount).connect(echo));
 
-  // ── Clean guitar: plucked saws with a quick decay, chorused ─
-  // Each voice is a MonoSynth whose filter snaps open and shut on every
-  // note, which is what makes a saw sound plucked. (A Tone envelope's decay
-  // is how long it takes to fall most of the way: decay 2 is about -26 dB
-  // after 0.6 seconds.)
+  // ── Clean guitar: a steel-string guitar, chorused ──────────
   const arpBus = add(new Tone.Gain(1).connect(out));
   arpBus.connect(toEcho(0.55));
   arpBus.connect(toReverb(0.3));
   const arpTone = add(new Tone.Filter({ type: "lowpass", frequency: 1700, rolloff: -12 }));
   const chorus = add(new Tone.Chorus({ frequency: 0.7, delayTime: 3.5, depth: 0.3, wet: 0.35 }).start());
-  const arp = add(
-    new Tone.PolySynth(Tone.MonoSynth, {
-      oscillator: { type: "sawtooth" },
-      filter: { type: "lowpass", rolloff: -24, Q: 1.2 },
-      filterEnvelope: { attack: 0.003, decay: 0.35, sustain: 0.25, release: 0.5, baseFrequency: 350, octaves: 3.2 },
-      envelope: { attack: 0.003, decay: 2, sustain: 0, release: 0.9 },
-      volume: -10,
-    }),
-  );
-  arp.maxPolyphony = 16;
+  const arp = add(sampler("guitar-acoustic", { release: 0.9, volume: VOLUME.guitar }));
   arp.chain(chorus, arpTone, add(new Tone.Filter(90, "highpass")), arpBus);
 
   function arpeggio(time, bar, step, section, cycle) {
@@ -388,23 +391,11 @@ export function createSong() {
     arp.triggerAttackRelease(n.note, steps(n.length), time, accent * (0.88 + 0.12 * hash(bar, step, 1)));
   }
 
-  // ── Glockenspiel: FM with an inharmonic ratio, so it "tinks"
-  //    and then rings almost pure ─────────────────────────────
+  // ── Glockenspiel ───────────────────────────────────────────
   const glockBus = add(new Tone.Gain(1).connect(out));
   glockBus.connect(toEcho(0.3));
   glockBus.connect(toReverb(0.45));
-  const glock = add(
-    new Tone.PolySynth(Tone.FMSynth, {
-      harmonicity: 3.5,
-      modulationIndex: 4,
-      oscillator: { type: "sine" },
-      modulation: { type: "sine" },
-      envelope: { attack: 0.003, decay: 4, sustain: 0, release: 1.2 },
-      modulationEnvelope: { attack: 0.002, decay: 0.18, sustain: 0.04, release: 0.5 },
-      volume: -14,
-    }),
-  );
-  glock.maxPolyphony = 12;
+  const glock = add(sampler("glockenspiel", { release: 1.2, volume: VOLUME.glock }));
   glock.chain(add(new Tone.Filter({ type: "lowpass", frequency: 4500, rolloff: -24 })), add(new Tone.Panner(0.3)), glockBus);
 
   // sparse: only the notes on beats 1 and 3 (the melody's outline)
@@ -415,18 +406,11 @@ export function createSong() {
     glock.triggerAttackRelease(freq(n.note, shift), steps(8), time, level * (0.85 + 0.15 * hash(bar, step, 3)));
   }
 
-  // ── Strings: a warm pad of detuned saws behind a slow lowpass ─
+  // ── Strings: a warm section behind a slow lowpass ──────────
   const stringBus = add(new Tone.Gain(0).connect(out));
   stringBus.connect(toReverb(0.45));
-  const stringTone = add(new Tone.Filter({ type: "lowpass", frequency: 600, rolloff: -24 }));
-  const strings = add(
-    new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: "fatsawtooth", count: 3, spread: 24 },
-      envelope: { attack: 0.6, decay: 0.8, sustain: 0.8, release: 3 },
-      volume: -19,
-    }),
-  );
-  strings.maxPolyphony = 16; // a chord releasing + a one-bar chord + the next (up to 13)
+  const stringTone = add(new Tone.Filter({ type: "lowpass", frequency: 1200, rolloff: -12 }));
+  const strings = add(sampler("strings", { attack: 0.6, release: 3, volume: VOLUME.strings }));
   strings.chain(stringTone, stringBus);
 
   // Plays the chord when it changes and holds it for as long as it lasts,
@@ -523,87 +507,30 @@ export function createSong() {
   // ── Drums ───────────────────────────────────────────────────
   const drumBus = add(new Tone.Gain(0.9).connect(out));
 
-  const kickSynth = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.045,
-      octaves: 5,
-      envelope: { attack: 0.001, decay: 0.55, sustain: 0, release: 0.1 },
-      volume: -12,
-    }).connect(drumBus),
-  );
+  // The recorded kit: the kick dry; snare, cross-stick and toms with some
+  // reverb; the cymbals a little dark, so they don't fizz
+  const kick1 = add(recordedKit("drums", { volume: VOLUME.kick }).connect(drumBus));
+  const shells = add(recordedKit("drums", { volume: VOLUME.shells, levels: { rim: VOLUME.rim, tom: VOLUME.toms, tomLow: VOLUME.toms } }));
+  shells.connect(drumBus);
+  shells.connect(toReverb(0.2));
+  const cymbals = add(recordedKit("drums", { volume: VOLUME.cymbals, levels: { bell: VOLUME.bell, crash: VOLUME.crash } }));
+  const cymbalTone = add(new Tone.Filter({ type: "lowpass", frequency: 7000, rolloff: -12 }));
+  cymbals.chain(cymbalTone, drumBus);
+  cymbalTone.connect(toReverb(0.25));
+  // Toms: the floor tom and the rack tom, which also plays a fourth up
+  const TOM_HITS = { F: ["tomLow", 1, 1], f: ["tomLow", 0.55, 1], R: ["tom", 0.9, 1], r: ["tom", 0.5, 1], H: ["tom", 0.85, 2 ** (5 / 12)], h: ["tom", 0.5, 2 ** (5 / 12)] };
 
-  // Snare: noise through a steep 5 kHz lowpass plus a pitched body.
-  // The same noise does the brushes (a slower envelope), and the same
-  // body does the cross-stick (a higher pitch).
+  // Brushes: noise through a steep 5 kHz lowpass, swept or tapped
   const snareNoise = add(
     new Tone.NoiseSynth({
       noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.35, sustain: 0, release: 0.03 },
+      envelope: { attack: 0.003, decay: 0.06, sustain: 0, release: 0.03 },
       volume: -17,
     }),
   );
   const snareTone = add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -24 }));
   snareNoise.chain(add(new Tone.Filter(250, "highpass")), snareTone, drumBus);
   snareTone.connect(toReverb(0.2));
-  const snareBody = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.015,
-      octaves: 2,
-      envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.03 },
-      volume: -16,
-    }).connect(drumBus),
-  );
-
-  // Toms: one drum tuned to three pitches
-  const tom = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.06,
-      octaves: 2.2,
-      envelope: { attack: 0.002, decay: 1.2, sustain: 0, release: 0.1 },
-      volume: -13,
-    }).connect(drumBus),
-  );
-  tom.connect(toReverb(0.18));
-  const TOM_HITS = { F: ["E2", 1], f: ["E2", 0.55], R: ["A2", 0.9], r: ["A2", 0.5], H: ["D3", 0.85], h: ["D3", 0.5] };
-
-  // Ride: noise through a band and a lowpass (not too bright), and its
-  // bell: a small inharmonic FM ping
-  const rideSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 1.2, sustain: 0, release: 0.05 },
-      volume: -28,
-    }),
-  );
-  rideSynth.chain(
-    add(new Tone.Filter({ type: "bandpass", frequency: 4200, Q: 1.2 })),
-    add(new Tone.Filter({ type: "lowpass", frequency: 5500, rolloff: -24 })),
-    drumBus,
-  );
-  const bellSynth = add(
-    new Tone.FMSynth({
-      harmonicity: 1.47,
-      modulationIndex: 5,
-      oscillator: { type: "sine" },
-      modulation: { type: "sine" },
-      envelope: { attack: 0.001, decay: 1, sustain: 0, release: 0.2 },
-      modulationEnvelope: { attack: 0.001, decay: 0.25, sustain: 0.1, release: 0.2 },
-      volume: -28,
-    }),
-  );
-  bellSynth.chain(add(new Tone.Filter({ type: "lowpass", frequency: 4500, rolloff: -24 })), drumBus);
-
-  // Crash: a quiet one, noise through a wide band and a lowpass
-  const crashSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.002, decay: 6, sustain: 0, release: 0.3 },
-      volume: -25,
-    }),
-  );
-  const crashTone = add(new Tone.Filter({ type: "lowpass", frequency: 6000, rolloff: -24 }));
-  crashSynth.chain(add(new Tone.Filter({ type: "bandpass", frequency: 3500, Q: 0.6 })), crashTone, drumBus);
-  crashTone.connect(toReverb(0.3));
 
   // Swell: a reversed-cymbal whoosh that rises into the next section
   const swellBand = add(new Tone.Filter({ type: "bandpass", frequency: 600, Q: 1 }));
@@ -618,40 +545,25 @@ export function createSong() {
   swellBand.connect(toReverb(0.4));
 
   const kick = (time, velocity = 1) => {
-    if (!ok(kickSynth, time)) return;
-    kickSynth.triggerAttackRelease("D1", 0.35, time, velocity);
+    if (!ok(kick1, time)) return;
+    kick1.play("kick", time, velocity);
     duck(time, 1 - 0.55 * velocity);
   };
-  const snare = (time, velocity = 1) => {
-    if (ok(snareNoise, time)) {
-      snareNoise.envelope.attack = 0.001;
-      snareNoise.envelope.decay = 0.35;
-      snareNoise.triggerAttackRelease(0.2, time, velocity);
-    }
-    if (ok(snareBody, time)) snareBody.triggerAttackRelease("G3", 0.12, time, velocity);
-  };
+  const snare = (time, velocity = 1) => shells.play("snare", time, velocity);
   const brush = (time, swish, velocity) => {
     if (!ok(snareNoise, time)) return;
     snareNoise.envelope.attack = swish ? 0.06 : 0.003;
     snareNoise.envelope.decay = swish ? 0.4 : 0.06;
     snareNoise.triggerAttackRelease(swish ? 0.25 : 0.05, time, velocity);
   };
-  const rim = (time, velocity) => {
-    if (ok(snareBody, time)) snareBody.triggerAttackRelease("E5", 0.05, time, velocity);
-  };
+  const rim = (time, velocity) => shells.play("rim", time, velocity);
   const tomHit = (symbol, time, level = 1) => {
     const t = TOM_HITS[symbol];
-    if (t && ok(tom, time)) tom.triggerAttackRelease(t[0], 0.6, time, Math.min(1, t[1] * level));
+    if (t) shells.play(t[0], time, Math.min(1, t[1] * level), { rate: t[2] });
   };
-  const ride = (time, velocity) => {
-    if (ok(rideSynth, time)) rideSynth.triggerAttackRelease(0.6, time, velocity);
-  };
-  const rideBell = (time, velocity) => {
-    if (ok(bellSynth, time)) bellSynth.triggerAttackRelease("A5", 0.3, time, velocity);
-  };
-  const crash = (time, velocity = 1) => {
-    if (ok(crashSynth, time)) crashSynth.triggerAttackRelease(3, time, velocity);
-  };
+  const ride = (time, velocity) => cymbals.play("ride", time, velocity);
+  const rideBell = (time, velocity) => cymbals.play("bell", time, velocity);
+  const crash = (time, velocity = 1) => cymbals.play("crash", time, velocity);
   // The filter only ever ramps, never jumps, so there are no clicks
   function swell(time, length, velocity) {
     if (!ok(swellSynth, time)) return;

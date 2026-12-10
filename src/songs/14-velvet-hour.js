@@ -26,6 +26,11 @@
 //    72  Outro         the band thins out, the lead sings the hook one last time,
 //                      and the Rhodes fades out alone
 //
+//  The drums are a recorded kit, and a recorded French horn, soft and
+//  mellow, stands in for the flugelhorn (see src/lib/samples.js). The
+//  Rhodes, the bass, the oohs and the lead are synthesized: the library
+//  has no electric piano or voices, and the lead's glides are a synth's.
+//
 //  Like Gravity Well, one conductor function (at the bottom) runs on
 //  every 16th note and works everything out from the bar and step, so
 //  you can jump to any section and it plays right. Slow changes are
@@ -33,6 +38,7 @@
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { automation, collector, everyStep, hit, lineAt, sectionAt, steps } from "../lib/music.js";
+import { kit, loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Velvet Hour",
@@ -501,6 +507,13 @@ function bassLength(n) {
   return m - n;
 }
 
+// The recordings the song plays; the player loads them before it starts.
+export const load = () => Promise.all(["drums", "horn"].map(loadSamples));
+
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+// ghost is set against the snare.
+const VOLUME = { kick: -2.5, snare: -10, ghost: -16, hats: -32, rim: -14.5, crash: -27, horn: -4.5 };
+
 export function createSong() {
   const { add, dispose } = collector();
 
@@ -538,85 +551,29 @@ export function createSong() {
   // ── Drums ───────────────────────────────────────────────────
   const drumBus = add(new Tone.Gain(0.85).connect(music));
 
-  // Kick: round and soft, tuned near the key's low F
-  const kickSynth = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.05,
-      octaves: 5,
-      envelope: { attack: 0.002, decay: 0.42, sustain: 0, release: 0.1 },
-      volume: -12,
-    }).connect(drumBus),
-  );
-
-  // Snare: dark noise plus a short tuned body, with a little room
+  // The recorded kit. Kick dry; the snare and its ghost notes dark, with
+  // a little room
+  const kick1 = add(kit("drums", { volume: VOLUME.kick }).connect(drumBus));
   const snareTone = add(new Tone.Filter({ type: "lowpass", frequency: 4800, rolloff: -12 }).connect(drumBus));
   snareTone.connect(reverbSend(0.22));
-  const snareHigh = add(new Tone.Filter(220, "highpass").connect(snareTone));
-  const snareNoise = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.17, sustain: 0, release: 0.05 },
-      volume: -19,
-    }).connect(snareHigh),
-  );
-  const snareBody = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.02,
-      octaves: 2,
-      envelope: { attack: 0.001, decay: 0.13, sustain: 0, release: 0.05 },
-      volume: -20,
-    }).connect(snareTone),
-  );
-  // Ghost notes: a shorter, quieter snare rattle (its own synth, so it can
-  // play right after a backbeat)
-  const ghostSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.06, sustain: 0, release: 0.03 },
-      volume: -22,
-    }).connect(snareHigh),
-  );
+  const snares = add(kit("drums", { volume: VOLUME.snare, levels: { ghost: VOLUME.ghost } }).connect(snareTone));
 
-  // Hats: short noise ticks, a little to the left, kept quiet and smooth
-  const hatTone = add(new Tone.Filter({ type: "lowpass", frequency: 11000 }));
+  // Hats: a little to the left, kept quiet and smooth
+  const hatTone = add(new Tone.Filter({ type: "lowpass", frequency: 8000, rolloff: -12 }));
   hatTone.chain(add(new Tone.Panner(-0.25)), drumBus);
-  const hatSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.035, sustain: 0, release: 0.02 },
-      volume: -33,
-    }).chain(add(new Tone.Filter(7800, "highpass")), hatTone),
-  );
+  const hats = add(kit("drums", { volume: VOLUME.hats }));
+  hats.chain(add(new Tone.Filter(500, "highpass")), hatTone);
 
-  // Rimshot (cross-stick): a woody "tok" plus a click, a little to the right
+  // Cross-stick: a little to the right
   const rimPan = add(new Tone.Panner(0.2).connect(drumBus));
   rimPan.connect(reverbSend(0.3));
-  const rimBody = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.008,
-      octaves: 1.6,
-      envelope: { attack: 0.001, decay: 0.055, sustain: 0, release: 0.03 },
-      volume: -17,
-    }).connect(rimPan),
-  );
-  const rimClick = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.018, sustain: 0, release: 0.02 },
-      volume: -23,
-    }).chain(add(new Tone.Filter({ type: "bandpass", frequency: 2200, Q: 1.2 })), rimPan),
-  );
+  const crossStick = add(kit("drums", { volume: VOLUME.rim }).connect(rimPan));
 
   // Crash: soft and dark, mostly reverb
   const crashTone = add(new Tone.Filter({ type: "lowpass", frequency: 7000 }).connect(music));
   crashTone.connect(reverbSend(0.45));
-  const crashSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.003, decay: 2.2, sustain: 0, release: 0.2 },
-      volume: -31,
-    }).chain(add(new Tone.Filter(3500, "highpass")), crashTone),
-  );
+  const crashes = add(kit("drums", { volume: VOLUME.crash }));
+  crashes.chain(add(new Tone.Filter(400, "highpass")), crashTone);
 
   // Swell: a reversed-cymbal whoosh into the next section
   const swellFilter = add(new Tone.Filter(400, "highpass"));
@@ -732,51 +689,27 @@ export function createSong() {
     }).connect(leadTone),
   );
 
-  // ── Flugelhorn: the Final Chorus counter-melody. A saw through a
-  //    filter that opens slowly as each note swells, a little right ──
+  // ── Flugelhorn (a soft French horn): the Final Chorus counter-melody,
+  //    a little right ─────────────────────────────────────────────
   const counterPan = add(new Tone.Panner(0.3).connect(music));
   counterPan.connect(reverbSend(0.4));
-  const counter = add(
-    new Tone.MonoSynth({
-      oscillator: { type: "sawtooth" },
-      filter: { type: "lowpass", rolloff: -24, Q: 0.7 },
-      filterEnvelope: { attack: 0.12, decay: 0.6, sustain: 0.5, release: 0.5, baseFrequency: 380, octaves: 1.8 },
-      envelope: { attack: 0.08, decay: 0.3, sustain: 0.85, release: 0.5 },
-      portamento: 0.05,
-      volume: -16,
-    }).connect(counterPan),
-  );
-  const counterVibrato = add(new Tone.LFO({ frequency: 4.7, min: -9, max: 9 }));
-  counterVibrato.connect(counter.detune);
-  counterVibrato.start();
+  const counter = add(sampler("horn", { attack: 0.06, release: 0.5, volume: VOLUME.horn }).connect(counterPan));
 
   // ── Playing things ──────────────────────────────────────────
   function kick(time, velocity = 1) {
-    if (!fresh(kickSynth, time)) return;
-    kickSynth.triggerAttackRelease("F1", 0.25, time, velocity);
+    if (!fresh(kick1, time)) return;
+    kick1.play("kick", time, velocity);
     duck(time, velocity);
   }
   function snare(time, velocity = 1) {
-    if (!fresh(snareNoise, time)) return;
-    snareNoise.triggerAttackRelease(0.1, time, velocity);
-    snareBody.triggerAttackRelease("A2", 0.08, time, velocity * 0.9);
+    if (fresh(snares, time)) snares.play("snare", time, velocity);
   }
-  function ghost(time, velocity) {
-    if (fresh(ghostSynth, time)) ghostSynth.triggerAttackRelease(0.03, time, velocity);
-  }
+  const ghost = (time, velocity) => snares.play("ghost", time, velocity);
   function hat(time, velocity, open = false) {
-    if (!fresh(hatSynth, time)) return;
-    hatSynth.envelope.decay = open ? 0.24 : 0.035;
-    hatSynth.triggerAttackRelease(open ? 0.14 : 0.02, time, velocity * (open ? 0.7 : 1));
+    if (fresh(hats, time)) hats.play(open ? "hatOpen" : "hat", time, velocity * (open ? 0.7 : 1));
   }
-  function rim(time, velocity) {
-    if (!fresh(rimBody, time)) return;
-    rimBody.triggerAttackRelease("E4", 0.05, time, velocity);
-    rimClick.triggerAttackRelease(0.02, time, velocity);
-  }
-  function crash(time, velocity = 0.7) {
-    if (fresh(crashSynth, time)) crashSynth.triggerAttackRelease(1.5, time, velocity);
-  }
+  const rim = (time, velocity) => crossStick.play("rim", time, velocity);
+  const crash = (time, velocity = 0.7) => crashes.play("crash", time, velocity);
   function swell(time, length, velocity = 0.8) {
     if (!fresh(swellSynth, time)) return;
     swellSynth.envelope.attack = length;

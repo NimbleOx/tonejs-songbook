@@ -1,12 +1,15 @@
 // ─────────────────────────────────────────────────────────────
 //  First Light: a lo-fi loop in A minor.
 //
+//  The drums, the upright bass and the vibraphone are recordings (see
+//  src/lib/samples.js); the pad is a synthesizer.
+//
 //  Edit anything in here and save: the player swaps in the new
 //  version while the music keeps playing (no reload needed).
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { collector } from "../lib/music.js";
-
+import { kit, loadSamples, sampler } from "../lib/samples.js";
 export const info = {
   title: "First Light",
   description: "A lo-fi loop in A minor: soft drums, a warm pad and a wandering melody.",
@@ -16,6 +19,12 @@ export const info = {
   swing: 0.2, // 0 = straight, ~0.3 = lazy, applied to 16th notes
   // No length, so it loops until you stop it.
 };
+
+// The recordings the song plays; the player loads them before it starts.
+export const load = () => Promise.all(["drums", "contrabass-pizz", "vibraphone"].map(loadSamples));
+
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+const VOLUME = { kick: 4, snare: -22, hat: -16, bass: 0, vibes: -5 };
 
 export function createSong() {
   // Everything we create goes through add() so it can be cleaned up
@@ -27,30 +36,12 @@ export function createSong() {
   const delay = add(new Tone.FeedbackDelay({ delayTime: "8n.", feedback: 0.35, wet: 0.3 }).connect(reverb));
 
   // ── Drums ─────────────────────────────────────────────────
-  const kick = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.05,
-      octaves: 6,
-      envelope: { attack: 0.001, decay: 0.4, sustain: 0 },
-      volume: -4,
-    }).toDestination(),
-  );
-
-  const snare = add(
-    new Tone.NoiseSynth({
-      noise: { type: "pink" },
-      envelope: { attack: 0.001, decay: 0.18, sustain: 0 },
-      volume: -14,
-    }).connect(reverb),
-  );
-
-  const hatFilter = add(new Tone.Filter(8000, "highpass").toDestination());
-  const hat = add(
-    new Tone.NoiseSynth({
-      envelope: { attack: 0.001, decay: 0.04, sustain: 0 },
-      volume: -20,
-    }).connect(hatFilter),
-  );
+  // Muffled a little, like a sampled loop
+  const drumTone = add(new Tone.Filter({ type: "lowpass", frequency: 7000, rolloff: -12 }).toDestination());
+  const kick = add(kit("drums", { volume: VOLUME.kick }).connect(drumTone));
+  const snare = add(kit("drums", { volume: VOLUME.snare }).connect(drumTone));
+  snare.connect(reverb);
+  const hat = add(kit("drums", { volume: VOLUME.hat }).connect(drumTone));
 
   // One character per 16th note: x = hit, o = soft hit, . = rest
   const drums = {
@@ -67,9 +58,9 @@ export function createSong() {
         const k = hit(drums.kick, step);
         const s = hit(drums.snare, step);
         const h = hit(drums.hat, step);
-        if (k) kick.triggerAttackRelease("C1", "8n", time, k);
-        if (s) snare.triggerAttackRelease("16n", time, s);
-        if (h) hat.triggerAttackRelease("32n", time, h);
+        if (k) kick.play("kick", time, k);
+        if (s) snare.play("snare", time, s);
+        if (h) hat.play("hat", time, h);
       },
       [...Array(16).keys()], // steps 0..15
       "16n",
@@ -90,7 +81,7 @@ export function createSong() {
     new Tone.PolySynth(Tone.Synth, {
       oscillator: { type: "fatsawtooth", count: 3, spread: 20 },
       envelope: { attack: 0.4, decay: 0.5, sustain: 0.6, release: 2 },
-      volume: -22,
+      volume: -19,
     }).connect(padFilter),
   );
 
@@ -104,15 +95,7 @@ export function createSong() {
 
   // ── Bass ──────────────────────────────────────────────────
   // A Part lists notes at exact times: "bar:beat:sixteenth"
-  const bass = add(
-    new Tone.MonoSynth({
-      oscillator: { type: "triangle" },
-      filter: { Q: 2 },
-      envelope: { attack: 0.01, decay: 0.3, sustain: 0.5, release: 0.4 },
-      filterEnvelope: { attack: 0.01, decay: 0.2, sustain: 0.3, baseFrequency: 200, octaves: 2.5 },
-      volume: -8,
-    }).toDestination(),
-  );
+  const bass = add(sampler("contrabass-pizz", { release: 0.3, volume: VOLUME.bass }).toDestination());
 
   const bassPart = add(
     new Tone.Part(
@@ -143,13 +126,7 @@ export function createSong() {
   const scale = ["A4", "C5", "D5", "E5", "G5", "A5", "C6"];
   let index = 2;
 
-  const lead = add(
-    new Tone.Synth({
-      oscillator: { type: "triangle" },
-      envelope: { attack: 0.005, decay: 0.2, sustain: 0.1, release: 0.8 },
-      volume: -12,
-    }).connect(delay),
-  );
+  const lead = add(sampler("vibraphone", { release: 0.8, volume: VOLUME.vibes }).connect(delay));
 
   const melody = add(
     new Tone.Loop((time) => {

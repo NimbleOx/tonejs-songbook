@@ -1,4 +1,4 @@
-import { createArrangement } from "../lib/arranged-song.js";
+import { createArrangement, loadArrangement } from "../lib/arranged-song.js";
 
 // D minor progressive breaks. The rising D–F–A cell becomes a long,
 // descending answer in the relative-major bridge; a plucked pickup answers the final relay.
@@ -19,7 +19,7 @@ export const info = {
   ],
 };
 export const score = {
-  sound: { chords: "analog", lead: "glass", accent: "pluck", bassWave: "sawtooth", room: .76, echo: .5 },
+  sound: { kit: true, padVolume: -3.5, chords: "analog", lead: "glass", accent: "pluck", bassWave: "sawtooth", room: .76, echo: .5 },
   harmony: {
     A: ["D2 F3 A3 C4 E4", "D2 F3 A3 C4 E4", "Bb1 F3 A3 D4 F4", "Bb1 F3 A3 C4 D4", "F2 F3 A3 C4 E4", "C2 E3 G3 Bb3 D4", "G1 F3 A3 Bb3 D4", "A1 G3 A3 C#4 E4"],
     B: ["F2 A3 C4 E4 G4", "C2 G3 C4 E4 G4", "D2 A3 C4 F4 A4", "Bb1 A3 Bb3 D4 F4", "G1 Bb3 D4 F4 A4", "C2 Bb3 D4 E4 G4", "Bb1 A3 C4 D4 F4", "A1 G3 Bb3 C#4 E4"],
@@ -77,4 +77,5 @@ export const score = {
     build: { kick: "x.......x.......", snare: "....x.......x.ox", hat: "..x...x...x...x.", bass: "r--...f-r--...o-", comp: "..x...x...x...x.", fill: { snare: "............xxxx" } },
   },
 };
+export const load = () => loadArrangement(score);
 export const createSong = () => createArrangement(info, score);

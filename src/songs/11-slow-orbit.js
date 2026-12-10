@@ -18,6 +18,11 @@
 //    80  Outro      the theme one last time, a tag on E minor, then the beat
 //                   slows into a tape stop and only the record is left
 //
+//  The drums, strings, cello and vibraphone are recordings (see
+//  src/lib/samples.js). The bass, the Rhodes and the theremin are
+//  synthesized: an analog bass and a theremin are synthesizers anyway,
+//  and the library has no electric piano.
+//
 //  Like Gravity Well, one conductor function (at the bottom) runs on
 //  every 16th note and works everything out from the bar and step, so
 //  you can jump anywhere. Slow changes are automation lanes.
@@ -33,6 +38,7 @@ import {
   sectionAt,
   steps,
 } from "../lib/music.js";
+import { kit, loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Slow Orbit",
@@ -242,7 +248,7 @@ const FILLS = {
 
 // The drums coming back at the end of the interlude: snare taps, then toms.
 const TOM_FILL = { snare: "........ oooo ...x", toms: "........ .... xxx." };
-const TOM_NOTES = { 12: "B2", 13: "G2", 14: "E2" };
+const TOM_NOTES = { 12: ["tom"], 13: ["tomLow", 2 ** (3 / 12)], 14: ["tomLow"] }; // [hit, rate]
 
 // ── The tape stop and the run-out groove ─────────────────────
 const TAPE_START = 91 * 16 + 8; // the 16th note where the tape starts to slow
@@ -262,8 +268,8 @@ const STRINGS_LEVEL = automation([
 ]);
 const STRINGS_CUTOFF = automation(
   [
-    [0, 450], [6, 1700], [8, 1500], [16, 1700], [32, 1700], [36, 2500], [40, 1000],
-    [48, 1800], [55.5, 4200], [56, 2000], [72, 2000], [76, 2800], [80, 1800], [92, 900],
+    [0, 900], [6, 3000], [8, 2700], [16, 3000], [32, 3000], [36, 4200], [40, 1800],
+    [48, 3200], [55.5, 6500], [56, 3500], [72, 3500], [76, 4800], [80, 3200], [92, 1600],
   ],
   { exponential: true },
 );
@@ -330,6 +336,16 @@ function bowBars(bar) {
 // Position within a two-bar line (0-31). Sections start on even bars.
 const inLine = (sectionBar, step) => (sectionBar % 2) * 16 + step;
 
+// The recordings the song plays; the player loads them before it starts.
+export const load = () => Promise.all(["drums", "strings", "vibraphone"].map(loadSamples));
+
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+// toms and ghost are set against the rest of their kit.
+const VOLUME = {
+  shells: 0, toms: 0, snare: -10, ghost: -9.5, hats: -23, crash: -26,
+  strings: -12.5, cello: -7, vibes: -13.5,
+};
+
 export function createSong() {
   const { add, dispose } = collector();
 
@@ -369,60 +385,22 @@ export function createSong() {
   const drumTone = add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -12 }).connect(drumBus));
   const drumDrive = add(new Tone.Distortion({ distortion: 0.3, oversample: "4x", wet: 0.45 }).connect(drumTone));
 
-  const kickSynth = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.045,
-      octaves: 5,
-      envelope: { attack: 0.001, decay: 0.42, sustain: 0, release: 0.1 },
-      volume: -9,
-    }).connect(drumDrive),
-  );
-
+  // The recorded kit: kick and toms, then the snare and its ghost notes
+  // with some reverb, all through the drive
+  const shells = add(kit("drums", { volume: VOLUME.shells, levels: { tom: VOLUME.toms, tomLow: VOLUME.toms } }).connect(drumDrive));
   const snareFilter = add(new Tone.Filter(260, "highpass").connect(drumDrive));
   snareFilter.connect(reverbSend(0.22));
-  const snareNoise = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.05 },
-      volume: -14,
-    }).connect(snareFilter),
-  );
-  const snareBody = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.025,
-      octaves: 2.5,
-      envelope: { attack: 0.001, decay: 0.16, sustain: 0, release: 0.05 },
-      volume: -16,
-    }).connect(drumDrive),
-  );
-  // Ghost notes: a shorter, quieter snare rattle
-  const ghostSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.07, sustain: 0, release: 0.03 },
-      volume: -17,
-    }).connect(snareFilter),
-  );
+  const snares = add(kit("drums", { volume: VOLUME.snare, levels: { ghost: VOLUME.ghost } }).connect(snareFilter));
 
-  const hatFilter = add(new Tone.Filter(7500, "highpass").connect(drumBus));
-  const hatSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.04, sustain: 0, release: 0.02 },
-      volume: -26,
-    }).connect(hatFilter),
-  );
+  const hatFilter = add(new Tone.Filter({ type: "lowpass", frequency: 9000, rolloff: -12 }).connect(drumBus));
+  const hats = add(kit("drums", { volume: VOLUME.hats }));
+  hats.chain(add(new Tone.Filter(500, "highpass")), hatFilter);
 
   // Crash: dark and washy, mostly reverb
   const crashTone = add(new Tone.Filter({ type: "lowpass", frequency: 8000 }).connect(music));
   crashTone.connect(reverbSend(0.5));
-  const crashSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.002, decay: 2.4, sustain: 0, release: 0.2 },
-      volume: -28,
-    }).chain(add(new Tone.Filter(3200, "highpass")), crashTone),
-  );
+  const crashes = add(kit("drums", { volume: VOLUME.crash }));
+  crashes.chain(add(new Tone.Filter(400, "highpass")), crashTone);
 
   // Swell: a reversed-cymbal whoosh into the next section
   const swellFilter = add(new Tone.Filter(500, "highpass").connect(music));
@@ -480,24 +458,12 @@ export function createSong() {
     }).connect(keysTone),
   );
 
-  // ── Strings: detuned saws with slow attacks, through a lowpass
-  //    that the automation opens and closes ────────────────────
+  // ── Strings: slow attacks, through a lowpass that the automation
+  //    opens and closes ───────────────────────────────────────
   const stringGain = add(new Tone.Gain(0).connect(music));
   stringGain.connect(reverbSend(0.45));
-  const stringTone = add(new Tone.Filter({ type: "lowpass", frequency: 450, rolloff: -24, Q: 0.7 }).connect(stringGain));
-  const strings = add(
-    new Tone.PolySynth({
-      voice: Tone.Synth,
-      maxPolyphony: 10,
-      volume: -18.5,
-      options: {
-        // count stays at Tone's default of 3: any other count makes each new
-        // voice rebuild its oscillators mid-song
-        oscillator: { type: "fatsawtooth", count: 3, spread: 22 },
-        envelope: { attack: 2.2, decay: 0.8, sustain: 0.85, release: 2 },
-      },
-    }).connect(stringTone),
-  );
+  const stringTone = add(new Tone.Filter({ type: "lowpass", frequency: 900, rolloff: -12, Q: 0.7 }).connect(stringGain));
+  const strings = add(sampler("strings", { attack: 2.2, release: 2, volume: VOLUME.strings }).connect(stringTone));
 
   // ── Theremin: a sine with portamento (it glides between notes that
   //    touch) and a wide vibrato that blooms as each note is held ──
@@ -521,41 +487,16 @@ export function createSong() {
   // ── Cello: the Theme 2 counter-melody, low and bowed ─────────
   const celloGain = add(new Tone.Gain(1).connect(music));
   celloGain.connect(reverbSend(0.45));
-  const celloTone = add(new Tone.Filter({ type: "lowpass", frequency: 1300, rolloff: -24 }).connect(celloGain));
-  const cello = add(
-    new Tone.Synth({
-      oscillator: { type: "fatsawtooth", count: 2, spread: 12 },
-      envelope: { attack: 0.2, decay: 0.4, sustain: 0.85, release: 0.6 },
-      portamento: 0.06,
-      volume: -14,
-    }).connect(celloTone),
-  );
-  const celloVibrato = add(new Tone.LFO({ frequency: 4.6, min: -9, max: 9 }));
-  celloVibrato.connect(cello.detune);
-  celloVibrato.start();
+  const celloTone = add(new Tone.Filter({ type: "lowpass", frequency: 3000, rolloff: -12 }).connect(celloGain));
+  const cello = add(sampler("strings", { attack: 0.2, release: 0.6, volume: VOLUME.cello }).connect(celloTone));
 
-  // ── Vibraphone: FM with the modulator two octaves up (like a vibe
-  //    bar's bright overtone) that dies away fast, plus the motor's
-  //    tremolo. Also plays the harp-like glissandos. ──────────────
+  // ── Vibraphone, with the motor's tremolo. Also plays the harp-like
+  //    glissandos. ──────────────────────────────────────────────
   const vibesGain = add(new Tone.Gain(1).connect(music));
   vibesGain.connect(reverbSend(0.5));
   vibesGain.connect(echoSend(0.3));
   const vibesTremolo = add(new Tone.Tremolo({ frequency: 5.5, depth: 0.3, spread: 60 }).connect(vibesGain).start());
-  const vibes = add(
-    new Tone.PolySynth({
-      voice: Tone.FMSynth,
-      maxPolyphony: 10,
-      volume: -13,
-      options: {
-        harmonicity: 4,
-        modulationIndex: 1.6,
-        oscillator: { type: "sine" },
-        modulation: { type: "sine" },
-        envelope: { attack: 0.003, decay: 2.8, sustain: 0, release: 1.2 },
-        modulationEnvelope: { attack: 0.002, decay: 0.25, sustain: 0, release: 0.2 },
-      },
-    }).connect(vibesTremolo),
-  );
+  const vibes = add(sampler("vibraphone", { release: 1.2, volume: VOLUME.vibes }).connect(vibesTremolo));
 
   // ── The record: sparse filtered ticks, a faint hiss, and the
   //    thump of the run-out groove at the end ────────────────────
@@ -582,18 +523,12 @@ export function createSong() {
 
   // ── Playing things ──────────────────────────────────────────
   function kick(time, velocity = 1) {
-    kickSynth.triggerAttackRelease("E1", "8n", time, velocity);
+    shells.play("kick", time, velocity);
     duck(time, velocity);
   }
-  function snare(time, velocity = 1) {
-    snareNoise.triggerAttackRelease("16n", time, velocity);
-    snareBody.triggerAttackRelease("B2", "16n", time, velocity * 0.9);
-  }
-  function hat(time, velocity, open = false) {
-    hatSynth.envelope.decay = open ? 0.22 : 0.04;
-    hatSynth.triggerAttackRelease(open ? 0.12 : 0.02, time, velocity);
-  }
-  const crash = (time, velocity) => crashSynth.triggerAttackRelease(2, time, velocity);
+  const snare = (time, velocity = 1) => snares.play("snare", time, velocity);
+  const hat = (time, velocity, open = false) => hats.play(open ? "hatOpen" : "hat", time, velocity);
+  const crash = (time, velocity) => crashes.play("crash", time, velocity);
 
   function swell(time, length) {
     swellSynth.envelope.attack = length;
@@ -620,7 +555,7 @@ export function createSong() {
       let g = hit(f.ghost ?? groove.ghost[p], step);
       if (!g && step % 2 === 1 && hash(bar, step, 3) < 0.07) g = 0.6; // a stray ghost now and then
       // Ghosts sit a few milliseconds late, which makes the groove lazier.
-      if (g) ghostSynth.triggerAttackRelease("32n", time + 0.004 + 0.008 * hash(bar, step, 4), 0.55 * g * human(5));
+      if (g) snares.play("ghost", time + 0.004 + 0.008 * hash(bar, step, 4), 0.55 * g * human(5));
     }
     if (hats) {
       const level = HAT_LEVEL(bar + step / 16);
@@ -634,7 +569,10 @@ export function createSong() {
   function tomFill(time, step) {
     const s = hit(TOM_FILL.snare, step);
     if (s) snare(time, s === 1 ? 0.9 : 0.2 + (step - 8) * 0.07);
-    if (hit(TOM_FILL.toms, step)) kickSynth.triggerAttackRelease(TOM_NOTES[step], "8n", time, 0.75);
+    if (hit(TOM_FILL.toms, step)) {
+      const [drum, rate] = TOM_NOTES[step];
+      shells.play(drum, time, 0.75, { rate });
+    }
   }
 
   function bassLine(pattern, i, time, bar, velocity = 0.9) {
@@ -726,7 +664,8 @@ export function createSong() {
     strings.releaseAll(end);
     keys.releaseAll(end);
     vibes.releaseAll(end);
-    for (const synth of [theremin, cello, bass]) synth.triggerRelease(end);
+    cello.releaseAll(end);
+    for (const synth of [theremin, bass]) synth.triggerRelease(end);
   }
 
   // The record: zero to two tiny ticks per 16th, now and then a louder
@@ -857,7 +796,11 @@ export function createSong() {
       bassLine(BASS.theme, i, time, bar);
       comp(COMP.lazy, i, time, bar);
       sing(TAG, (sb - 8) * 16 + step, time);
-      if (sb === 8 && step === 0) cello.triggerAttackRelease("E3", steps(64), time, 0.6);
+      // Four bars on one note: two bows, the second taking over smoothly
+      if (sb === 8 && step === 0) {
+        cello.triggerAttackRelease("E3", steps(34), time, 0.6);
+        cello.triggerAttackRelease("E3", steps(30), time + steps(32), 0.55);
+      }
       if (sb === 10) playLine(vibes, INTRO_BELLS[0], step, time, 0.32, 12); // the motif, an octave up
     }
   }

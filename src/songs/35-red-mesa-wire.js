@@ -1,4 +1,4 @@
-import { createArrangement } from "../lib/arranged-song.js";
+import { createArrangement, loadArrangement } from "../lib/arranged-song.js";
 
 // E Dorian guitar conversation over a persistent, lightly shuffled pedal.
 // The C# in the refrain distinguishes its lift from the darker C-major bridge.
@@ -18,7 +18,9 @@ export const info = {
   ],
 };
 export const score = {
-  sound: { chords: "guitar", lead: "guitar", accent: "pluck", room: .4, echo: .2, delay: "8n", kickVolume: -18, snareVolume: -22 }, strum: .015,
+  sound: { chords: "guitar", lead: "guitar", accent: "pluck", chordsVolume: 1, leadVolume: .5, room: .4, echo: .2, delay: "8n",
+    kit: { rim: "hand-percussion/congaHigh", tom: "hand-percussion/congaLow", hat: "hand-percussion/shaker" },
+    kickVolume: -9.5, rimVolume: -17, hatVolume: -22 }, strum: .015,
   harmony: {
     A: ["E2 G3 B3 D4 F#4", "E2 G3 B3 D4 F#4", "A1 G3 A3 C#4 E4", "E2 G3 B3 D4 F#4", "E2 G3 B3 D4 F#4", "D2 F#3 A3 C4 E4", "A1 G3 A3 C#4 E4", "E2 G3 B3 D4 E4"],
     B: ["C2 G3 C4 E4 G4", "D2 A3 D4 F#4 A4", "E2 G3 B3 D4 G4", "E2 G3 B3 D4 F#4", "C2 G3 C4 E4 G4", "A1 G3 A3 C#4 E4", "B1 F#3 A3 D#4 F#4", "B1 F#3 A3 D#4 F#4"],
@@ -74,4 +76,5 @@ export const score = {
     bare: { kick: "x...............", rim: "....o.......o...", bass: "r-------f-------", comp: "x.....o...x.....", chordLength: 5 },
   },
 };
+export const load = () => loadArrangement(score);
 export const createSong = () => createArrangement(info, score);

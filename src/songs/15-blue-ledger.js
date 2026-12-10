@@ -32,9 +32,14 @@
 //  uses a seeded hash instead of Math.random, and every line is worked
 //  out before playback starts, so each chorus plays the same way every
 //  time and you can jump to any bar.
+//
+//  The band is recorded (src/lib/samples.js): a drum kit, a plucked double
+//  bass, a grand piano and a trumpet with a harmon mute. The horn's scoops
+//  and falls bend the recording's pitch.
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { automation, collector, everyStep, sectionAt, steps } from "../lib/music.js";
+import { kit, loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Blue Ledger",
@@ -54,6 +59,9 @@ export const info = {
     { name: "Tag", start: 156, type: "tag" },
   ],
 };
+
+// The recordings the band plays; the player loads them before the song starts.
+export const load = () => Promise.all(["drums", "contrabass-pizz", "piano", "trumpet-harmon"].map(loadSamples));
 
 // ── Swing ────────────────────────────────────────────────────
 const AND = 8 / 3; // the swung "and" of a beat, in 16ths after the beat
@@ -241,8 +249,8 @@ const DRUM_TONE = automation(
   [[0, 5200], [8, 6800], [32, 7500], [63, 8500], [64, 6000], [88, 7500], [96, 8500], [128, 7500], [160, 7500]],
   { exponential: true },
 );
-const PIANO_TONE = automation([[0, 3000], [32, 3200], [64, 4500], [96, 3400], [160, 3400]], { exponential: true });
-const LIFT = 5; // drum-solo lift (gain, about +14 dB)
+const PIANO_TONE = automation([[0, 4500], [32, 4800], [64, 6500], [96, 5000], [160, 5000]], { exponential: true });
+const LIFT = 7; // drum-solo lift (gain, about +17 dB)
 // Lifts the kit while the drums solo in the fours (the band is out, so the
 // drums have to fill the room on their own). The cymbals get half of it in dB.
 const SOLO_LIFT = automation(
@@ -271,8 +279,8 @@ const makeupDb = ({ threshold, ratio }) => -0.6 * threshold * (1 - 1 / ratio);
 
 // Instrument levels in dB: the first place to look when balancing.
 const MIX = {
-  bass: -10, piano: -11, horn: -10, breath: -27,
-  ride: -27, wash: -36, hat: -31, snare: -19, snareBody: -23, kick: -11, tom: -12, crash: -31,
+  bass: 1, piano: -5, horn: 2,
+  ride: -39, hat: -34, snare: -16, kick: -1, tom: -4, crash: -34,
 };
 // The snare and toms are set up for the drum solos; with the band they play softer
 const BAND_SNARE = 0.42;
@@ -601,7 +609,7 @@ export function createSong() {
   //   drums ─→ drumBus ─→ drumLift ─→ drumTone ─┐
   //   bass ─→ bassDuck ─→ bassTone ─────────────┤
   //   piano ─→ pianoTone ───────────────────────┼→ out ─→ glue ─→ level ─→ limiter ─→ trim ─→ speakers
-  //   horn + breath ─→ hornOut ─────────────────┘
+  //   horn ─→ hornOut ──────────────────────────┘
   // One small room reverb, fed by sends: the basement club. The glue
   // compressor rounds off the moments where bass, horn and piano land
   // together. The level gain follows LEVEL and the FADE, and takes off the
@@ -626,99 +634,21 @@ export function createSong() {
   // skins and the top end stays smooth.
   const cymbals = add(new Tone.Gain(1).connect(drumBus));
 
-  // ── Drums ───────────────────────────────────────────────────
-  // Ride: a dark, dry metallic FM "ping" (the modulator at an inharmonic
-  // 2.41× the carrier) over a short burst of band-passed noise for the wash
+  // ── Drums: a recorded kit. The cymbals (ride, the hi-hat's foot
+  //    "chick" and the crash) go through their own bus ────────────
   const ridePan = add(new Tone.Panner(0.22).connect(cymbals));
-  const ridePing = add(
-    new Tone.FMSynth({
-      harmonicity: 2.41,
-      modulationIndex: 5,
-      oscillator: { type: "sine" },
-      modulation: { type: "sine" },
-      envelope: { attack: 0.001, decay: 1.4, sustain: 0, release: 0.4 },
-      modulationEnvelope: { attack: 0.001, decay: 0.3, sustain: 0.35, release: 0.4 },
-      volume: MIX.ride,
-    }),
+  const metal = add(kit("drums", { levels: { ride: MIX.ride, hatPedal: MIX.hat, crash: MIX.crash } }).connect(ridePan));
+  const skins = add(
+    kit("drums", { levels: { kick: MIX.kick, snare: MIX.snare, tom: MIX.tom, tomLow: MIX.tom } }).connect(drumBus),
   );
-  ridePing.chain(add(new Tone.Filter(1400, "highpass")), ridePan);
-  const rideWash = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.32, sustain: 0, release: 0.1 },
-      volume: MIX.wash,
-    }),
-  );
-  rideWash.chain(add(new Tone.Filter({ type: "bandpass", frequency: 5200, Q: 0.8 })), ridePan);
+  // High, middle and floor tom: two recorded toms, the low one also tuned down
+  const TOMS = [["tom", 1], ["tomLow", 1], ["tomLow", 0.8]];
 
-  // Hi-hat played with the foot on 2 and 4: a short "chick"
-  const hat = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.04, sustain: 0, release: 0.02 },
-      volume: MIX.hat,
-    }),
-  );
-  hat.chain(add(new Tone.Filter(5000, "highpass")), cymbals);
-
-  // A soft snare: pink noise for the wires, a little drum body under it
-  const snareNoise = add(
-    new Tone.NoiseSynth({
-      noise: { type: "pink" },
-      envelope: { attack: 0.002, decay: 0.5, sustain: 0, release: 0.08 },
-      volume: MIX.snare,
-    }),
-  );
-  snareNoise.chain(add(new Tone.Filter({ type: "bandpass", frequency: 2400, Q: 0.7 })), drumBus);
-  const snareBody = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.015,
-      octaves: 1.5,
-      envelope: { attack: 0.001, decay: 0.3, sustain: 0, release: 0.06 },
-      volume: MIX.snareBody,
-    }).connect(drumBus),
-  );
-
-  // Kick: feathered very softly on every beat, and the odd loud "bomb"
-  const kick = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.03,
-      octaves: 3,
-      envelope: { attack: 0.002, decay: 0.38, sustain: 0, release: 0.1 },
-      volume: MIX.kick,
-    }).connect(drumBus),
-  );
-  const tom = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.05,
-      octaves: 1.6,
-      envelope: { attack: 0.002, decay: 0.8, sustain: 0, release: 0.15 },
-      volume: MIX.tom,
-    }).connect(drumBus),
-  );
-  const TOMS = ["C3", "G2", "D2"]; // high, middle and floor tom
-  const crash = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.002, decay: 0.4, sustain: 0.22, release: 1.2 },
-      volume: MIX.crash,
-    }),
-  );
-  crash.chain(add(new Tone.Filter(2600, "highpass")), cymbals);
-
-  // ── Upright bass: a saw through a lowpass that snaps open on the
-  //    pluck and closes to a round, woody tone ───────────────────
+  // ── Upright bass: a plucked double bass. A walking note stops when
+  //    the next one starts, as a player's hand damps the string ───
   const bassDuck = add(new Tone.Gain(1));
-  const bassTone = add(new Tone.Filter({ type: "lowpass", frequency: 1800, rolloff: -12 }));
-  const bass = add(
-    new Tone.MonoSynth({
-      oscillator: { type: "sawtooth" },
-      envelope: { attack: 0.01, decay: 0.3, sustain: 0.62, release: 0.07 },
-      filter: { type: "lowpass", rolloff: -24, Q: 0.8 },
-      filterEnvelope: { attack: 0.006, decay: 0.16, sustain: 0.25, release: 0.1, baseFrequency: 110, octaves: 2.3, exponent: 2 },
-      volume: MIX.bass,
-    }),
-  );
+  const bassTone = add(new Tone.Filter({ type: "lowpass", frequency: 2400, rolloff: -12 }));
+  const bass = add(sampler("contrabass-pizz", { release: 0.12, volume: MIX.bass }));
   bass.chain(bassDuck, bassTone, out);
   bassTone.connect(send(0.04));
 
@@ -730,72 +660,33 @@ export function createSong() {
     g.linearRampToValueAtTime(1, time + 0.2);
   }
 
-  // ── Piano: 1:1 FM, bright on the hammer and mellowing as the
-  //    modulation dies away ─────────────────────────────────────
-  const pianoTone = add(new Tone.Filter({ type: "lowpass", frequency: 3000, rolloff: -12 }));
+  // ── Piano: a recorded grand, a little darkened (PIANO_TONE) so it
+  //    sits behind the horn ──────────────────────────────────────
+  const pianoTone = add(new Tone.Filter({ type: "lowpass", frequency: PIANO_TONE(0), rolloff: -12 }));
   const pianoPan = add(new Tone.Panner(-0.25));
-  const piano = add(
-    new Tone.PolySynth(Tone.FMSynth, {
-      harmonicity: 1,
-      modulationIndex: 2.4,
-      oscillator: { type: "sine" },
-      modulation: { type: "triangle" },
-      envelope: { attack: 0.003, decay: 1.6, sustain: 0.12, release: 0.5 },
-      modulationEnvelope: { attack: 0.003, decay: 0.35, sustain: 0.18, release: 0.4 },
-      volume: MIX.piano,
-    }),
-  );
-  // Chords, a solo line in octaves and releasing notes can overlap a lot;
-  // unused voices cost nothing.
-  piano.maxPolyphony = 40;
+  const piano = add(sampler("piano", { release: 0.5, volume: MIX.piano }));
   piano.chain(pianoTone, pianoPan, out);
   pianoPan.connect(send(0.22));
 
-  // ── Muted horn: a saw whose filter blooms open on each note, a
-  //    nasal peak around 1.5 kHz like a harmon mute, no low end, a
-  //    puff of breath noise on the attack, and vibrato on long notes ──
+  // ── Muted horn: a trumpet with a harmon mute, and vibrato on long
+  //    notes ───────────────────────────────────────────────────
   const hornOut = add(new Tone.Gain(1));
   const vibrato = add(new Tone.Vibrato({ frequency: 5.3, depth: 0 }));
-  const horn = add(
-    new Tone.MonoSynth({
-      oscillator: { type: "sawtooth" },
-      envelope: { attack: 0.03, decay: 0.25, sustain: 0.75, release: 0.09 },
-      filter: { type: "lowpass", rolloff: -24, Q: 1.5 },
-      filterEnvelope: { attack: 0.05, decay: 0.3, sustain: 0.55, release: 0.12, baseFrequency: 420, octaves: 2.6, exponent: 2 },
-      portamento: 0.015,
-      volume: MIX.horn,
-    }),
-  );
-  horn.chain(
-    add(new Tone.Filter({ type: "highpass", frequency: 380, rolloff: -12 })),
-    add(new Tone.Filter({ type: "peaking", frequency: 1500, Q: 1.6, gain: 7 })),
-    add(new Tone.Filter({ type: "lowpass", frequency: 4200, rolloff: -12 })),
-    vibrato,
-    hornOut,
-  );
-  const breath = add(
-    new Tone.NoiseSynth({
-      noise: { type: "pink" },
-      envelope: { attack: 0.006, decay: 0.09, sustain: 0.08, release: 0.06 },
-      volume: MIX.breath,
-    }),
-  );
-  breath.chain(add(new Tone.Filter({ type: "bandpass", frequency: 1900, Q: 0.9 })), hornOut);
+  const horn = add(sampler("trumpet-harmon", { release: 0.09, volume: MIX.horn }));
+  horn.chain(add(new Tone.Filter({ type: "lowpass", frequency: 4500, rolloff: -12 })), vibrato, hornOut);
   hornOut.chain(add(new Tone.Panner(0.08)), out);
   hornOut.connect(send(0.3));
 
   function hornNote(time, note) {
     const dur = steps(note.len);
-    const detune = horn.detune;
-    // A new phrase starts in tune, or with a little scoop up into the note
-    // (the detune moves only while the horn is silent, before the attack).
-    if (note.start) {
-      detune.cancelAndHoldAtTime(Math.max(0, time - 0.02));
-      detune.linearRampToValueAtTime(note.scoop ? -90 : 0, Math.max(0, time - 0.002));
-      if (note.scoop) detune.linearRampToValueAtTime(0, time + 0.09);
-    }
-    horn.triggerAttackRelease(mtof(note.midi), dur, time, Math.min(0.85, note.vel)); // capped: the loudest notes stack on downbeats
-    breath.triggerAttackRelease(Math.min(dur, 1.2), time, (note.start ? 0.8 : 0.28) * note.vel);
+    // A new phrase can start with a little scoop up into the note, and a
+    // phrase can end with a "fall": the end of the note slides down as it
+    // dies away.
+    const bend = [];
+    if (note.start && note.scoop) bend.push([0, -90], [0.09, 0]);
+    if (note.fall && dur > 0.3) bend.push([Math.max(0.1, dur * 0.6), 0], [dur + 0.1, -450]);
+    if (bend.length && bend[0][0] > 0) bend.unshift([0, 0]);
+    horn.triggerAttackRelease(mtof(note.midi), dur, time, Math.min(0.85, note.vel), { bend }); // capped: the loudest notes stack on downbeats
     // Vibrato: none on short notes, fading in on long ones
     const depth = vibrato.depth;
     depth.cancelAndHoldAtTime(time);
@@ -804,17 +695,12 @@ export function createSong() {
       depth.linearRampToValueAtTime(0, time + 0.22);
       depth.linearRampToValueAtTime(note.final ? 0.2 : 0.14, time + Math.min(dur, 0.8));
     }
-    // A "fall": the end of the note slides down as it dies away
-    if (note.fall && dur > 0.3) {
-      detune.cancelAndHoldAtTime(time + dur * 0.6);
-      detune.linearRampToValueAtTime(-450, time + dur + 0.1);
-    }
   }
 
   // ── Drums, one beat at a time ──────────────────────────────
   // Hits are { off (16ths after the beat), kind, vel, tom }. Each drum
   // plays at most once per moment (the loudest wins), in time order.
-  function playDrums(time, hits, solo = false) {
+  function playDrums(time, hits, solo = false, salt = 0) {
     hits.sort((a, b) => a.off - b.off || b.vel - a.vel);
     const last = {};
     for (const { off, kind, vel, tom: which } of hits) {
@@ -823,18 +709,18 @@ export function createSong() {
       const t = time + steps(off);
       const scale = { snare: solo ? 1 : BAND_SNARE, tom: solo ? 1 : BAND_TOM, kick: solo ? 0.75 : 1 }[kind] ?? 1;
       const v = Math.min(1, vel * scale);
-      if (kind === "ride") {
-        ridePing.triggerAttackRelease("C5", 0.6, t, v);
-        rideWash.triggerAttackRelease(0.25, t, v * 0.8);
-      } else if (kind === "hat") hat.triggerAttackRelease(0.04, t, v);
-      else if (kind === "snare") {
-        snareNoise.triggerAttackRelease(0.3, t, v);
-        snareBody.triggerAttackRelease("D3", 0.2, t, v * 0.7);
-      } else if (kind === "kick") {
-        kick.triggerAttackRelease("A1", 0.2, t, v);
+      // The ride has one recording per dynamic, so each stroke is tuned a
+      // hair differently, as no two strokes on a real cymbal sound the same.
+      if (kind === "ride") metal.play("ride", t, v, { rate: 0.99 + 0.02 * hash(salt, Math.round(off * 3), 71) });
+      else if (kind === "hat") metal.play("hatPedal", t, v);
+      else if (kind === "snare") skins.play("snare", t, v);
+      else if (kind === "kick") {
+        skins.play("kick", t, v);
         if (v > 0.4) duck(t, 1 - v * 0.45);
-      } else if (kind === "tom") tom.triggerAttackRelease(TOMS[which ?? 0], 0.5, t, v);
-      else if (kind === "crash") crash.triggerAttackRelease(0.9, t, v);
+      } else if (kind === "tom") {
+        const [hit, rate] = TOMS[which ?? 0];
+        skins.play(hit, t, v, { rate });
+      } else if (kind === "crash") metal.play("crash", t, v);
     }
   }
 
@@ -843,6 +729,7 @@ export function createSong() {
     const hit = (off, kind, vel, which) => hits.push({ off, kind, vel, tom: which });
     const h = (salt) => hash(bar, beat, salt);
     const pos = bar + beat / 4;
+    const play = (solo = false) => playDrums(time, hits, solo, bar * 4 + beat);
 
     // The last chord: crash and kick, then a soft roll on the ride
     if (bar === 159) {
@@ -853,7 +740,7 @@ export function createSong() {
       } else {
         for (let i = 0; i < 4; i++) hit(i, "ride", 0.32 - beat * 0.06 + 0.04 * h(i));
       }
-      return playDrums(time, hits);
+      return play();
     }
 
     // The drums' turn in the fours: a little solo built from cells, over
@@ -869,7 +756,7 @@ export function createSong() {
         hit(AND, "ride", 0.4);
         hit(0, "hat", 0.6);
       }
-      return playDrums(time, hits, true);
+      return play(true);
     }
 
     // The time: the ride's "ding, ding-a ding, ding-a", the hi-hat on 2
@@ -893,7 +780,7 @@ export function createSong() {
     if (bar === 158) {
       hit(0, "snare", 0.5);
       hit(0, "kick", 0.55);
-      return playDrums(time, hits);
+      return play();
     }
 
     // Fills at the end of each 8-bar part. The last one in a chorus is
@@ -914,7 +801,7 @@ export function createSong() {
         hit(AND, "snare", 0.5 * soft);
         if (h(8) < 0.5 && bar !== 7) hit(AND, "kick", 0.55);
       }
-      return playDrums(time, hits);
+      return play();
     }
 
     // Snare comping: quiet chatter on the triplet partials, answering the soloist
@@ -924,7 +811,7 @@ export function createSong() {
     if (h(10) < chatter * 0.08) hit(0, "snare", 0.3);
     // Kick bombs
     if (h(11) < BOMBS(pos)) hit(h(12) < 0.6 ? AND : 0, "kick", 0.55 + 0.3 * h(13));
-    playDrums(time, hits);
+    play();
   }
 
   // ── Bass, one beat at a time ───────────────────────────────

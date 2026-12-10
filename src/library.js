@@ -5,6 +5,8 @@
 //   info        { title, description, bpm, swing?, length?, sections?, tags? }
 //               length is in bars; leave it out and the song loops forever.
 //   createSong  builds the instruments and patterns, returns a cleanup function.
+//   load        optional: loads recorded samples (returns a promise). The player
+//               waits for it before calling createSong.
 const modules = import.meta.glob("./songs/*.js", { eager: true });
 
 export const songs = Object.keys(modules)
@@ -16,5 +18,5 @@ export const songs = Object.keys(modules)
       return [];
     }
     const id = path.replace(/^.*\/(\d+-)?/, "").replace(/\.js$/, "");
-    return [{ id, path, module, info: module.info, createSong: module.createSong }];
+    return [{ id, path, module, info: module.info, createSong: module.createSong, load: module.load }];
   });

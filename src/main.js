@@ -42,6 +42,8 @@ const ui = {
 let songs = initialSongs;
 let current = songs.find((s) => s.id === location.hash.slice(1)) ?? songs[0];
 let disposeSong = null;
+let builtSong = null; // the song disposeSong belongs to
+let loadingSong = null; // a song whose samples are loading
 // The song list shows only songs with all of these tags that match the search.
 // Both live in the URL (?tags=chill,jazzy&q=piano), so a filtered list can be bookmarked.
 const params = new URLSearchParams(location.search);
@@ -340,7 +342,7 @@ async function ensureAudio() {
   transport().scheduleRepeat(onStep, "16n");
   audio = { fader, fft, wave };
   applySettings(current.info);
-  buildSong();
+  await buildSong();
 }
 
 function applySettings(info) {
@@ -350,9 +352,36 @@ function applySettings(info) {
   showTempo(info.bpm);
 }
 
-function buildSong() {
+// A song with recorded instruments exports load(). The first time, that downloads
+// its samples (the Play button says so if it takes a moment); after that it's instant.
+async function loadSamples(song) {
+  loadingSong = song;
+  const label = ui.play.textContent === "Loading…" ? "Play" : ui.play.textContent; // put back afterwards
+  const slow = setTimeout(() => (ui.play.textContent = "Loading…"), 100);
+  try {
+    await song.load();
+    return true;
+  } catch (error) {
+    console.error(`Couldn't load the samples for ${song.info.title}:`, error);
+    return false;
+  } finally {
+    clearTimeout(slow);
+    if (loadingSong === song) loadingSong = null;
+    ui.play.textContent = label;
+  }
+}
+
+async function buildSong() {
+  const song = current;
+  if (song.load && !(await loadSamples(song))) {
+    disposeSong?.();
+    disposeSong = builtSong = null; // so Play tries again
+    return;
+  }
+  if (song !== current) return; // another song was picked while this one loaded
   disposeSong?.();
-  disposeSong = current.createSong();
+  disposeSong = song.createSong();
+  builtSong = song;
   needsRebuild = false;
 }
 
@@ -362,12 +391,15 @@ function rebuild() {
   gain.cancelScheduledValues(Tone.now());
   gain.rampTo(0, 0.03);
   return new Promise((resolve) =>
-    setTimeout(() => {
-      buildSong();
-      gain.cancelScheduledValues(Tone.now());
-      gain.setValueAtTime(1, Tone.now());
-      resolve();
-    }, 50),
+    setTimeout(
+      () =>
+        buildSong().finally(() => {
+          gain.cancelScheduledValues(Tone.now());
+          gain.setValueAtTime(1, Tone.now());
+          resolve();
+        }),
+      50,
+    ),
   );
 }
 
@@ -401,11 +433,15 @@ function showPlaying(playing) {
 }
 
 async function play() {
+  if (loadingSong) return; // Play was pressed again while the samples load
+  const justBuilt = !audio; // ensureAudio builds the song the first time
   await ensureAudio();
   if (isPlaying()) return;
   // After a song has played to its end, its fades and filters sit where the end left
   // them (some songs fade to near silence), so start again from a fresh copy.
-  if (needsRebuild) await rebuild();
+  // The same if its samples didn't load last time.
+  if (needsRebuild || (!justBuilt && builtSong?.id !== current.id)) await rebuild();
+  if (builtSong?.id !== current.id) return; // its samples didn't load (the console says why)
   startAt(cueBar);
   showPlaying(true);
 }

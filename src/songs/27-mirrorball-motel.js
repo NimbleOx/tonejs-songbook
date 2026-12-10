@@ -35,6 +35,9 @@
 //   128  Outro      the minor hook once more, the filter closes, a falling
 //                   string run and a last chord that rings out
 //
+//  The strings are recordings (see src/lib/samples.js); the rest of
+//  the band is the synthesizers and drum machines of the style.
+//
 //  Like Gravity Well, one conductor function (at the bottom) runs on
 //  every 16th note and works everything out from (bar, step, section),
 //  so playback can start at any section and sound right.
@@ -50,6 +53,7 @@ import {
   sectionAt,
   steps,
 } from "../lib/music.js";
+import { loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Mirrorball Motel",
@@ -320,6 +324,12 @@ function whiteKeys(from, to) {
   for (let m = a; dir > 0 ? m <= b : m >= b; m += dir) if (WHITE.includes(m % 12)) notes.push(m);
   return notes;
 }
+
+// The recordings the song plays; the player loads them before it starts.
+export const load = () => loadSamples("strings");
+
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+const VOLUME = { pad: -8, runs: -4 };
 
 export function createSong() {
   const { add, dispose } = collector();
@@ -594,7 +604,7 @@ export function createSong() {
   }
 
   // ── Strings: a lush pad and fast runs, sharing one filter and chorus
-  const stringFilter = add(new Tone.Filter({ type: "lowpass", frequency: 2400, rolloff: -24, Q: 0.7 }));
+  const stringFilter = add(new Tone.Filter({ type: "lowpass", frequency: 4500, rolloff: -12, Q: 0.7 }));
   const stringChorus = add(
     new Tone.Chorus({ frequency: 0.5, delayTime: 3.5, depth: 0.6, spread: 180, wet: 0.5 }).start(),
   );
@@ -602,25 +612,8 @@ export function createSong() {
   stringFilter.chain(add(new Tone.Filter(200, "highpass")), stringChorus, strings);
   strings.connect(send(0.35));
 
-  const pad = add(
-    new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: "fatsawtooth", count: 3, spread: 30 },
-      envelope: { attack: 0.3, decay: 0.5, sustain: 0.85, release: 1.4 },
-      volume: -15,
-    }),
-  );
-  pad.maxPolyphony = 20; // a 5-note chord releasing + the next one, plus headroom
-  pad.connect(stringFilter);
-
-  const runSynth = add(
-    new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: "sawtooth" },
-      envelope: { attack: 0.006, decay: 0.15, sustain: 0.55, release: 0.25 },
-      volume: -20,
-    }),
-  );
-  runSynth.maxPolyphony = 24; // a two-octave run in octaves overlaps a lot of short notes
-  runSynth.connect(stringFilter);
+  const pad = add(sampler("strings", { attack: 0.3, release: 1.4, volume: VOLUME.pad }).connect(stringFilter));
+  const runSynth = add(sampler("strings", { release: 0.25, volume: VOLUME.runs }).connect(stringFilter));
 
   // Holds the bar's chord until the chord changes (or the section ends).
   // `from`: the section bar where the pad comes in.
@@ -631,8 +624,8 @@ export function createSong() {
     if (s > from && chordAt(section, s - 1) === chord) return; // still ringing
     let bars = 1;
     while (s + bars < section.bars && chordAt(section, s + bars) === chord) bars++;
-    // Each voice a few ms after the last (inaudible under the slow attack), so
-    // the saws don't all start in phase and stack up into peaks
+    // Each voice a few ms after the last (inaudible under the slow attack), like
+    // players who don't all start the bow at once
     chord[voicing].forEach((note, i) => {
       const offset = [0, 0.0043, 0.0021, 0.0067, 0.0031][i] ?? 0;
       pad.triggerAttackRelease(note, steps(bars * 16 - 0.5) - offset, time + offset, velocity);

@@ -30,12 +30,11 @@
 //   100  Coda         the tune once more, a broad Andalusian cadence, a long
 //                     rasgueado on Bb and a big final strum on A major
 //
-//  The guitars are short FM plucks, not Tone.PluckSynth: in Tone 15 the
-//  PluckSynth's comb filter rounds its delay to whole samples (high notes
-//  drift out of tune) and it needs an AudioWorklet. Strums are faked by
-//  plucking the six strings a few milliseconds apart (up-strokes run high
-//  to low), and each string rings until just before the next stroke that
-//  hits it, so the guitar never needs more than about six voices at once.
+//  The band is recorded (src/lib/samples.js): both guitars are a
+//  nylon-string guitar, and the claps, cajón, bass and strings are
+//  recordings too. A strum is the six strings plucked a few milliseconds
+//  apart (up-strokes run high to low), and each string rings until just
+//  before the next stroke that hits it, as a real one does.
 //
 //  Like Gravity Well, one conductor function runs on every 16th note (at
 //  the bottom) and works everything out from (bar, step, section), so
@@ -43,6 +42,7 @@
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { automation, collector, everyStep, hit, lineAt, noteAt, sectionAt, steps } from "../lib/music.js";
+import { kit, loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Saffron Courtyard",
@@ -63,6 +63,10 @@ export const info = {
     { name: "Coda", start: 100, type: "coda" },
   ],
 };
+
+// The recordings the band plays; the player loads them before the song starts.
+export const load = () =>
+  Promise.all(["guitar-nylon", "hand-percussion", "contrabass-pizz", "strings"].map(loadSamples));
 
 // ── Harmony ──────────────────────────────────────────────────
 // Scales (pitch classes, C = 0) the second lead voice harmonizes in.
@@ -321,6 +325,8 @@ const MIX = {
   final: { guitar: 0.85, lead: 0.9, palmas: 0.85, cajon: 1, bass: 1 },
   coda: { guitar: 0.95, lead: 0.85, palmas: 0.85, cajon: 0.95, bass: 1 },
 };
+// Instrument levels in dB: the first place to look when balancing.
+const VOLUME = { guitar: -3.5, chick: -10, lead: -4, claras: -15.5, sordas: -15.5, cajonBass: -6, cajonSlap: -3.5, bass: 0, strings: -18.5 };
 
 // ── Automation ───────────────────────────────────────────────
 // [bar, value] points; the conductor reads these on every 16th note.
@@ -494,7 +500,7 @@ export function createSong() {
   // ── Mixing ──────────────────────────────────────────────────
   //   guitar, chick ─→ body EQ ─→ tone ─→ pan ─┐
   //   lead ─→ presence EQ ─→ tone ─→ pan ──────┤
-  //   palmas ─→ steep 4.2 kHz lowpass ─────────┤
+  //   palmas ─→ 5 kHz lowpass ─────────────────┤
   //   cajón ─→ cajonBus (louder in the break) ─┼→ out ─→ speakers
   //   bass ─→ bassBus (ducks under the cajón) ─┤
   //   strings ─→ stringsLevel ─────────────────┤
@@ -507,35 +513,11 @@ export function createSong() {
   echo.chain(add(new Tone.Filter({ type: "lowpass", frequency: 2600 })), out);
   const send = (from, to, amount) => from.connect(add(new Tone.Gain(amount)).connect(to));
 
-  // ── Rhythm guitar: a soft FM pluck, six "strings" ───────────
-  // The modulation fades fast, so each note starts bright and settles
-  // into a round, nylon-like tone. Tone's exponential decay falls with a
-  // time constant of ln(decay + 1) / ln(200) seconds, so decay: 120 rings
-  // like a real string (down about 20 dB after 2 s); strummed notes are
-  // cut off by the next stroke instead. (FMSynth plays its carrier 10 dB
-  // down, hence the high volume.) A steep lowpass keeps the nylon soft.
-  const guitar = add(
-    new Tone.PolySynth({
-      voice: Tone.FMSynth,
-      maxPolyphony: 24,
-      volume: -8.5,
-      options: {
-        harmonicity: 1,
-        modulationIndex: 1.6,
-        oscillator: { type: "sine" },
-        modulation: { type: "sine" },
-        envelope: { attack: 0.006, decay: 120, sustain: 0, release: 0.03 },
-        modulationEnvelope: { attack: 0.004, decay: 0.5, sustain: 0.15, release: 0.03 },
-      },
-    }),
-  );
+  // ── Rhythm guitar: a recorded nylon-string guitar, six "strings" ──
+  // A lowpass keeps the strumming soft.
+  const guitar = add(sampler("guitar-nylon", { release: 0.03, volume: VOLUME.guitar }));
   const guitarPan = add(new Tone.Panner(-0.18));
-  guitar.chain(
-    add(new Tone.Filter({ type: "peaking", frequency: 190, Q: 0.8, gain: 2 })), // the wooden body
-    add(new Tone.Filter({ type: "lowpass", frequency: 4000, rolloff: -24 })),
-    guitarPan,
-    out,
-  );
+  guitar.chain(add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -12 })), guitarPan, out);
   send(guitarPan, reverb, 0.22);
 
   // The "chick": a burst of filtered noise as the hand mutes the strings
@@ -543,7 +525,7 @@ export function createSong() {
     new Tone.NoiseSynth({
       noise: { type: "white" },
       envelope: { attack: 0.002, decay: 0.07, sustain: 0, release: 0.03 },
-      volume: -10,
+      volume: VOLUME.chick,
     }),
   );
   chick.chain(
@@ -556,8 +538,7 @@ export function createSong() {
     guitar.triggerAttackRelease(note, Math.max(0.03, duration), time, Math.min(1, velocity));
 
   // A string is damped just before it's struck again, so its release has
-  // died away (and its voice is free) when the next stroke arrives: six
-  // strings, never more than about six voices ringing.
+  // died away when the next stroke arrives, as on a real guitar.
   const DAMP = 0.04;
 
   // One stroke across the strings, a few milliseconds apart.
@@ -614,26 +595,12 @@ export function createSong() {
     else stroke(t, bar, step, STROKES[event.symbol], chord, level * (step === 0 ? 1 : 0.9));
   }
 
-  // ── Lead guitar: the same pluck, a bit brighter and more forward ──
-  const lead = add(
-    new Tone.PolySynth({
-      voice: Tone.FMSynth,
-      maxPolyphony: 16,
-      volume: -4.5,
-      options: {
-        harmonicity: 1,
-        modulationIndex: 2.2,
-        oscillator: { type: "sine" },
-        modulation: { type: "sine" },
-        envelope: { attack: 0.004, decay: 10, sustain: 0, release: 0.09 },
-        modulationEnvelope: { attack: 0.003, decay: 0.35, sustain: 0.25, release: 0.09 },
-      },
-    }),
-  );
+  // ── Lead guitar: the same guitar, a bit brighter and more forward ──
+  const lead = add(sampler("guitar-nylon", { release: 0.09, volume: VOLUME.lead }));
   const leadPan = add(new Tone.Panner(0.15));
   lead.chain(
     add(new Tone.Filter({ type: "peaking", frequency: 1500, Q: 0.8, gain: 2.5 })), // presence
-    add(new Tone.Filter({ type: "lowpass", frequency: 4500, rolloff: -24 })),
+    add(new Tone.Filter({ type: "lowpass", frequency: 6000, rolloff: -12 })),
     leadPan,
     out,
   );
@@ -711,39 +678,23 @@ export function createSong() {
     });
   }
 
-  // ── Palmas: filtered noise claps ────────────────────────────
-  const palmasBus = add(new Tone.Filter({ type: "lowpass", frequency: 4200, rolloff: -48 }));
+  // ── Palmas: recorded hand claps ─────────────────────────────
+  const palmasBus = add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -24 }));
   palmasBus.connect(out);
   send(palmasBus, reverb, 0.35);
-  const claras = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.11, sustain: 0, release: 0.04 },
-      volume: -6,
-    }),
-  );
-  claras.chain(
-    add(new Tone.Filter({ type: "bandpass", frequency: 1300, Q: 0.8 })), // the "crack" of flat palms
-    add(new Tone.Panner(0.32)),
-    palmasBus,
-  );
-  const sordas = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.002, decay: 0.09, sustain: 0, release: 0.04 },
-      volume: -6,
-    }),
-  );
-  sordas.chain(
-    add(new Tone.Filter({ type: "bandpass", frequency: 900, Q: 0.9 })), // cupped hands: a hollow "pock"
-    add(new Tone.Panner(-0.3)),
-    palmasBus,
-  );
+  // Claras: flat palms, the bright "crack", a little right
+  const clarasHands = add(kit("hand-percussion", { levels: { clap: VOLUME.claras } }));
+  clarasHands.chain(add(new Tone.Panner(0.32)), palmasBus);
+  const claras = (time, velocity) => clarasHands.play("clap", time, velocity);
+  // Sordas: cupped hands, a hollow "pock": the same claps, lower and darker, a little left
+  const sordasHands = add(kit("hand-percussion", { levels: { clap: VOLUME.sordas } }));
+  sordasHands.chain(add(new Tone.Filter({ type: "lowpass", frequency: 1800, rolloff: -12 })), add(new Tone.Panner(-0.3)), palmasBus);
+  const sordas = (time, velocity) => sordasHands.play("clap", time, velocity, { rate: 0.8 });
 
   // Each clap is two people a hair apart: a group, not a machine.
-  function clap(synth, time, bar, step, velocity, salt) {
-    synth.triggerAttackRelease(0.05, time, velocity);
-    synth.triggerAttackRelease(0.05, time + 0.007 + hash(bar, step, salt) * 0.01, velocity * 0.7);
+  function clap(hands, time, bar, step, velocity, salt) {
+    hands(time, velocity);
+    hands(time + 0.007 + hash(bar, step, salt) * 0.01, velocity * 0.7);
   }
 
   function palmas(time, bar, step, level) {
@@ -756,40 +707,12 @@ export function createSong() {
     if (s) clap(sordas, time + 0.003 + hash(bar, step, 9) * 0.005, bar, step, s * level * swell, 10);
   }
 
-  // ── Cajón: a low thump and a slap with snare-wire buzz ──────
+  // ── Cajón: a recorded one, its low thump and the slap with its snare-wire buzz ──
   const cajonBus = add(new Tone.Gain(1)); // see CAJON_LEVEL
   cajonBus.connect(out);
   send(cajonBus, reverb, 0.12);
-  const thump = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.035,
-      octaves: 2,
-      envelope: { attack: 0.002, decay: 0.7, sustain: 0, release: 0.05 },
-      volume: -14,
-    }),
-  );
-  thump.chain(add(new Tone.Filter({ type: "lowpass", frequency: 900 })), cajonBus);
-  const slap = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.16, sustain: 0, release: 0.05 },
-      volume: -11,
-    }),
-  );
-  slap.chain(
-    add(new Tone.Filter({ type: "bandpass", frequency: 1500, Q: 0.8 })),
-    add(new Tone.Filter({ type: "lowpass", frequency: 4200, rolloff: -48 })),
-    cajonBus,
-  );
-  // The wooden knock under the slap
-  const knock = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.01,
-      octaves: 1.5,
-      envelope: { attack: 0.001, decay: 0.1, sustain: 0, release: 0.03 },
-      volume: -16,
-    }).connect(cajonBus),
-  );
+  const box = add(kit("hand-percussion", { levels: { cajonBass: VOLUME.cajonBass, cajonSlap: VOLUME.cajonSlap } }));
+  box.chain(add(new Tone.Filter({ type: "lowpass", frequency: 7000, rolloff: -12 })), cajonBus);
 
   function cajon(time, bar, step, level) {
     const pattern = cajonAt(bar);
@@ -798,27 +721,20 @@ export function createSong() {
     const th = hit(pattern.thump, step);
     const sl = hit(pattern.slap, step);
     if (th) {
-      thump.triggerAttackRelease("C2", 0.25, time, th * level * swell);
+      box.play("cajonBass", time, th * level * swell);
       duckBass(time);
     }
     if (sl) {
       const both = th ? 0.7 : 1; // a slap together with the bass note is played lighter
-      slap.triggerAttackRelease(0.12, time, sl * level * swell * both);
-      knock.triggerAttackRelease("A3", 0.06, time + 0.003, sl * level * swell * both * 0.6);
+      box.play("cajonSlap", time, sl * level * swell * both);
     }
   }
 
-  // ── Bass: round and warm, roots and approach notes ──────────
+  // ── Bass: a plucked double bass, roots and approach notes ───
   const bassBus = add(new Tone.Gain(1));
   bassBus.connect(out);
-  const bass = add(
-    new Tone.Synth({
-      oscillator: { type: "custom", partials: [1, 0.35, 0.14, 0.06] },
-      envelope: { attack: 0.008, decay: 0.9, sustain: 0.5, release: 0.14 },
-      volume: -10.5,
-    }),
-  );
-  bass.chain(add(new Tone.Filter({ type: "lowpass", frequency: 850, rolloff: -24 })), bassBus);
+  const bass = add(sampler("contrabass-pizz", { release: 0.14, volume: VOLUME.bass }));
+  bass.chain(add(new Tone.Filter({ type: "lowpass", frequency: 1500, rolloff: -12 })), bassBus);
 
   // The bass dips a little under each cajón thump, so the two don't pile up.
   function duckBass(time) {
@@ -846,20 +762,10 @@ export function createSong() {
     bass.triggerAttackRelease(nameOf(midi), length, time + 0.012, velocity);
   }
 
-  // ── Strings: a small, soft section for the last part of the song ──
-  const strings = add(
-    new Tone.PolySynth({
-      voice: Tone.Synth,
-      maxPolyphony: 12,
-      volume: -24,
-      options: {
-        oscillator: { type: "fatsawtooth", count: 3, spread: 24 },
-        envelope: { attack: 1, decay: 0.5, sustain: 0.85, release: 2 },
-      },
-    }),
-  );
+  // ── Strings: a recorded section, played softly, for the last part of the song ──
+  const strings = add(sampler("strings", { attack: 0.4, release: 1.5, volume: VOLUME.strings }));
   const stringsLevel = add(new Tone.Gain(0)); // see STRINGS_LEVEL
-  strings.chain(add(new Tone.Filter({ type: "lowpass", frequency: 2000, rolloff: -24 })), stringsLevel, out);
+  strings.chain(add(new Tone.Filter({ type: "lowpass", frequency: 4000, rolloff: -12 })), stringsLevel, out);
   send(stringsLevel, reverb, 0.5);
 
   // A chord is held for as long as it lasts in the chart.
@@ -869,7 +775,7 @@ export function createSong() {
     if (!name || (section.bar > 0 && CHART[bar - 1] === name)) return;
     let bars = 1;
     while (bar + bars < info.length && CHART[bar + bars] === name) bars++;
-    strings.triggerAttackRelease(CHORDS[name].pad, steps(bars * 16) - 0.05, time, 0.7);
+    strings.triggerAttackRelease(CHORDS[name].pad, steps(bars * 16) - 0.05, time, 0.5);
   }
 
   // ── What the lead plays in each section ─────────────────────

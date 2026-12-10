@@ -29,6 +29,12 @@
 //                         and slower (the gaps grow, the bpm never
 //                         changes), reaches home and stops with a click
 //
+//  The piano, the strings and the celesta part are recordings (see
+//  src/lib/samples.js); with no celesta in the library, a softly played
+//  vibraphone takes its part. The music box is synthesized: its tone is
+//  nearly a pure sine, which FM does well, and each tooth is tuned a
+//  little off on purpose.
+//
 //  Like Gravity Well, one function (the conductor, at the bottom) runs
 //  on every 16th note and works everything out from (bar, step,
 //  section), so playback can start at any section. Slow changes are
@@ -36,6 +42,7 @@
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { automation, collector, everyStep, lineAt, sectionAt, steps } from "../lib/music.js";
+import { loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Moth Lullaby",
@@ -76,6 +83,12 @@ export const info = {
     { name: "Winding Down", start: 36, windDown: true },
   ],
 };
+
+// The recordings the song plays; the player loads them before it starts.
+export const load = () => Promise.all(["vibraphone", "piano", "strings"].map(loadSamples));
+
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+const VOLUME = { celesta: -2.5, piano: 2.5, strings: -11.5 };
 
 // ── Harmony ──────────────────────────────────────────────────
 // Each chord, voiced for every instrument:
@@ -375,21 +388,10 @@ export function createSong() {
     box.triggerAttackRelease(hz(midi, toothCents(midi)), BOX_RING, time, velocity);
   }
 
-  // ── Celesta: softer FM with odd harmonics (harmonicity 4), rounder
-  //    and lower than the box, a little to the left ─────────────────
+  // ── Celesta (a vibraphone, soft mallets): rounder and lower than the
+  //    box, a little to the left ────────────────────────────────────
   const celestaPan = add(new Tone.Panner(-0.3));
-  const celesta = add(
-    new Tone.PolySynth(Tone.FMSynth, {
-      maxPolyphony: 24,
-      harmonicity: 4,
-      modulationIndex: 1.6,
-      oscillator: { type: "sine" },
-      modulation: { type: "sine" },
-      envelope: { attack: 0.005, decay: 3.5, sustain: 0, release: 0.8 },
-      modulationEnvelope: { attack: 0.003, decay: 0.25, sustain: 0.1, release: 0.5 },
-      volume: -1,
-    }),
-  );
+  const celesta = add(sampler("vibraphone", { release: 0.8, volume: VOLUME.celesta }));
   const celestaLevel = add(new Tone.Gain(1)); // follows CELESTA_LEVEL
   celesta.chain(add(new Tone.Filter({ type: "lowpass", frequency: 4500, rolloff: -12 })), celestaLevel, celestaPan, out);
   celestaPan.connect(send(0.5));
@@ -404,19 +406,10 @@ export function createSong() {
     });
   }
 
-  // ── Felt piano: a soft, dark tone. The filter opens a little on each
-  //    note and closes again, like a felt hammer: mostly fundamental ──
-  const piano = add(
-    new Tone.PolySynth(Tone.MonoSynth, {
-      maxPolyphony: 16,
-      oscillator: { type: "custom", partials: [1, 0.5, 0.22, 0.12, 0.06, 0.03] },
-      filter: { type: "lowpass", Q: 0.7, rolloff: -24 },
-      envelope: { attack: 0.006, decay: 2.2, sustain: 0.22, release: 1.4 },
-      filterEnvelope: { attack: 0.004, decay: 0.7, sustain: 0.35, release: 1.2, baseFrequency: 200, octaves: 2.4 },
-      volume: -10.5,
-    }),
-  );
-  const pianoTone = add(new Tone.Filter({ type: "lowpass", frequency: 1500, rolloff: -12 }));
+  // ── Felt piano: the recorded grand, played softly and darkened, like a
+  //    piano with a felt strip in front of the hammers ────────────────
+  const piano = add(sampler("piano", { release: 1.4, volume: VOLUME.piano }));
+  const pianoTone = add(new Tone.Filter({ type: "lowpass", frequency: 1800, rolloff: -12 }));
   piano.chain(pianoTone, out);
   pianoTone.connect(send(0.3));
 
@@ -435,19 +428,12 @@ export function createSong() {
     }
   }
 
-  // ── Strings: a quiet pad of detuned saws with a slow attack, dark,
-  //    through a chorus. stringGain follows STRINGS and the swells. ───
-  const stringFilter = add(new Tone.Filter({ type: "lowpass", frequency: 700, rolloff: -24 }));
+  // ── Strings: a quiet pad, bowed in slowly, dark, through a chorus.
+  //    stringGain follows STRINGS and the swells. ───────────────────
+  const stringFilter = add(new Tone.Filter({ type: "lowpass", frequency: 2200, rolloff: -12 }));
   const stringGain = add(new Tone.Gain(0));
   const chorus = add(new Tone.Chorus({ frequency: 0.5, delayTime: 3.5, depth: 0.4, spread: 160, wet: 0.5 }).start());
-  const strings = add(
-    new Tone.PolySynth(Tone.Synth, {
-      maxPolyphony: 16,
-      oscillator: { type: "fatsawtooth", count: 3, spread: 18 },
-      envelope: { attack: 1.4, decay: 0.8, sustain: 0.85, release: 2.4 },
-      volume: -17,
-    }),
-  );
+  const strings = add(sampler("strings", { attack: 1.4, release: 2.4, volume: VOLUME.strings }));
   strings.chain(stringFilter, stringGain, chorus, out);
   chorus.connect(send(0.45));
 

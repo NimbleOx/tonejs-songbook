@@ -1,4 +1,4 @@
-import { createArrangement } from "../lib/arranged-song.js";
+import { createArrangement, loadArrangement } from "../lib/arranged-song.js";
 
 // The title is a rhythmic idea, not a meter change: a five-sixteenth ostinato
 // moves across 4/4 bars. The melody remains singable above the shifting accent.
@@ -18,7 +18,7 @@ export const info = {
   ],
 };
 export const score = {
-  sound: { chords: "strings", lead: "brass", accent: "mallet", room: .8, echo: .4, leadVolume: 1, bassVolume: -17, kickVolume: -15 }, arpLength: 1.4,
+  sound: { chords: "strings", lead: "horn", accent: "marimba", room: .8, echo: .4, leadVolume: 1, chordsVolume: -3.5, padVolume: -4, bassVolume: -17, kickVolume: -15 }, arpLength: 1.4,
   harmony: {
     A: ["C2 G3 Bb3 D4 Eb4", "Ab1 G3 Bb3 C4 Eb4", "Eb2 G3 Bb3 D4 F4", "Bb1 F3 Bb3 C4 D4", "C2 G3 Bb3 D4 Eb4", "F1 Ab3 C4 Eb4 G4", "Ab1 G3 Bb3 C4 Eb4", "G1 F3 Ab3 B3 D4"],
     B: ["Eb2 G3 Bb3 D4 F4", "Bb1 F3 Bb3 D4 F4", "Ab1 G3 Bb3 C4 Eb4", "Eb2 G3 Bb3 D4 F4", "F1 Ab3 C4 Eb4 G4", "Bb1 Ab3 C4 D4 F4", "Eb2 G3 Bb3 D4 G4", "G1 F3 Ab3 B3 D4"],
@@ -37,4 +37,5 @@ export const score = {
     air: { bass: "r---------------", comp: "x...............", chordLength: 14 },
   },
 };
+export const load = () => loadArrangement(score);
 export const createSong = () => createArrangement(info, score);

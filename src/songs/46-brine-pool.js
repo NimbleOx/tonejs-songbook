@@ -1,4 +1,4 @@
-import { createArrangement } from "../lib/arranged-song.js";
+import { createArrangement, loadArrangement } from "../lib/arranged-song.js";
 
 export const info = {
   title: "Brine Pool", style: "Deep dub techno", bpm: 122, length: 120,
@@ -45,4 +45,5 @@ const score = {
     sounding: { bass: "r--------------.", comp: "x.........o.....", chordLength: 2 },
   },
 };
+export const load = () => loadArrangement(score);
 export const createSong = () => createArrangement(info, score);

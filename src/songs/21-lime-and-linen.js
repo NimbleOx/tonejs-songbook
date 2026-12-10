@@ -32,9 +32,15 @@
 //  on every 16th note and works everything out from (bar, step, section),
 //  so playback can start at any section. Slow changes (levels, the
 //  guitar's tone, the fade) are automation lanes.
+//
+//  The band is recorded (src/lib/samples.js): a nylon-string guitar, a
+//  plucked double bass, a flute, a grand piano, a string section, and a
+//  kick, cross-stick, shaker and cymbal. The brushes and the swell are
+//  still shaped noise, which is what brushes sound like anyway.
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { automation, collector, everyStep, hit, lineAt, noteAt, sectionAt, steps } from "../lib/music.js";
+import { kit, loadSamples, sampler } from "../lib/samples.js";
 
 // role: which statement of the tune an A or B section is (the arrangement
 // grows with each one; see aSection and bSection in createSong).
@@ -59,6 +65,10 @@ export const info = {
     { name: "Coda", start: 108, type: "coda" },
   ],
 };
+
+// The recordings the band plays; the player loads them before the song starts.
+export const load = () =>
+  Promise.all(["guitar-nylon", "contrabass-pizz", "flute", "piano", "strings", "drums", "hand-percussion"].map(loadSamples));
 
 // ── Harmony ──────────────────────────────────────────────────
 // root: the bass note. v: the guitar's four fingers, low to high (the
@@ -271,7 +281,7 @@ const GUITAR_LEVEL = automation([
   [108, 1], [109, 1.6],
 ]);
 // The guitar's tone: warm in the intro, open with the band, darkening as it fades
-const GUITAR_CUTOFF = automation([[0, 2600], [8, 3300], [113, 3300], [116, 1600]], { exponential: true });
+const GUITAR_CUTOFF = automation([[0, 4500], [8, 6000], [113, 6000], [116, 2500]], { exponential: true });
 // Strings swell in at the final A and fade over the coda's first two bars
 const STRINGS_LEVEL = automation([[92, 0], [94, 1], [108, 1], [110, 0]]);
 // The flute floats further back in the bridges and the coda
@@ -282,9 +292,8 @@ const FLUTE_VERB = automation([
 // The last rolled chord rings out, and the song fades over its final bar
 const FADE_OUT = automation([[115, 1], [116, 0.2]], { exponential: true });
 
-// The guitar's decay in seconds (Tone's exponential decay is much shorter
-// than its number: 2.4 is about -20 dB after half a second)
-const GUITAR_DECAY = 2.4;
+// Instrument levels in dB: the first place to look when balancing.
+const MIX = { guitar: -10, bass: 1, flute: 2, piano: 2, strings: -18, kick: -6, rim: -19, shaker: -30, cymbal: -26 };
 
 // ── Little helpers ───────────────────────────────────────────
 const PITCH = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -390,35 +399,13 @@ export function createSong() {
   drumBus.connect(verbSend(0.1));
   const bassBus = add(new Tone.Gain(1).connect(out));
 
-  // ── Guitar: a soft FM pluck through a body resonance and a gentle
-  //    chorus. The modulation dies away in a tenth of a second, so each
-  //    note starts with a little bite and settles into a round, nylon-y
-  //    tone; it rings for about a second, unless the hand damps it (each
-  //    stroke's length). FMSynth plays its carrier and modulator 10 dB
-  //    down inside, so the index and volume here are higher than they sound. ──
+  // ── Guitar: a recorded nylon-string guitar. Each note rings until the
+  //    hand damps it (each stroke's length), then dies away quickly. ──
   const guitarBus = add(new Tone.Gain(1).connect(out));
   guitarBus.connect(verbSend(0.16));
-  const guitarTone = add(new Tone.Filter({ type: "lowpass", frequency: 2600, rolloff: -12 }));
-  const guitar = add(
-    new Tone.PolySynth(Tone.FMSynth, {
-      harmonicity: 1,
-      modulationIndex: 3,
-      oscillator: { type: "custom", partials: [1, 0.5, 0.26, 0.13, 0.07, 0.035] },
-      modulation: { type: "sine" },
-      envelope: { attack: 0.005, decay: GUITAR_DECAY, sustain: 0, release: 0.14 },
-      modulationEnvelope: { attack: 0.003, decay: 0.12, sustain: 0.12, release: 0.1 },
-      volume: -10.5,
-    }),
-  );
-  guitar.maxPolyphony = 24; // a few chords ringing into each other, plus the thumb
-  guitar.chain(
-    add(new Tone.Filter({ type: "peaking", frequency: 210, Q: 1, gain: 3 })), // the wooden body
-    guitarTone,
-    add(new Tone.Filter(65, "highpass")),
-    add(new Tone.Chorus({ frequency: 0.6, delayTime: 3.5, depth: 0.3, wet: 0.25 }).start()),
-    add(new Tone.Panner(-0.18)),
-    guitarBus,
-  );
+  const guitarTone = add(new Tone.Filter({ type: "lowpass", frequency: 4500, rolloff: -12 }));
+  const guitar = add(sampler("guitar-nylon", { release: 0.15, volume: MIX.guitar }));
+  guitar.chain(guitarTone, add(new Tone.Filter(65, "highpass")), add(new Tone.Panner(-0.18)), guitarBus);
 
   // A chord, rolled very slightly from the lowest string up (spread in seconds)
   function strum(time, notes, length, velocity, spread = 0.011) {
@@ -445,19 +432,10 @@ export function createSong() {
     guitar.triggerAttackRelease(nameOf(midi), steps(7), time, level * (0.62 + 0.08 * hash(bar, step, 2)));
   }
 
-  // ── Bass: a round, soft upright-ish tone that decays like a plucked
-  //    string; roots and fifths in 2. ──────────────────────────────
-  const bassSynth = add(
-    new Tone.MonoSynth({
-      oscillator: { type: "custom", partials: [1, 0.4, 0.15, 0.06] },
-      filter: { type: "lowpass", Q: 1, rolloff: -12 },
-      envelope: { attack: 0.01, decay: 0.7, sustain: 0.35, release: 0.1 },
-      filterEnvelope: { attack: 0.005, decay: 0.18, sustain: 0.4, release: 0.1, baseFrequency: 180, octaves: 2.2 },
-      volume: -8,
-    }),
-  );
+  // ── Bass: a plucked double bass, roots and fifths in 2 ──────────
+  const bassSynth = add(sampler("contrabass-pizz", { release: 0.1, volume: MIX.bass }));
   bassSynth.chain(
-    add(new Tone.Filter({ type: "lowpass", frequency: 1000, rolloff: -12 })),
+    add(new Tone.Filter({ type: "lowpass", frequency: 1800, rolloff: -12 })),
     add(new Tone.Filter(32, "highpass")),
     bassBus,
   );
@@ -500,58 +478,22 @@ export function createSong() {
 
   // ── Drums ───────────────────────────────────────────────────
   // Kick: a soft, low thump that follows the bass
-  const kickSynth = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.035,
-      octaves: 3,
-      envelope: { attack: 0.002, decay: 0.28, sustain: 0, release: 0.05 },
-      volume: -15,
-    }).connect(drumBus),
-  );
+  const kickDrum = add(kit("drums", { levels: { kick: MIX.kick } }).connect(drumBus));
   function kick(time, velocity) {
-    kickSynth.triggerAttackRelease("A1", 0.2, time, velocity);
+    kickDrum.play("kick", time, velocity);
     duck(time);
   }
 
-  // Cross-stick: a woody "tock" (a tiny tuned drum) plus a click of noise, a little left
+  // Cross-stick, a little left
   const rimPan = add(new Tone.Panner(-0.25).connect(drumBus));
   rimPan.connect(verbSend(0.12));
-  const rimBody = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.008,
-      octaves: 1.2,
-      envelope: { attack: 0.001, decay: 0.06, sustain: 0, release: 0.03 },
-      volume: -21,
-    }).connect(rimPan),
-  );
-  const rimClick = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.014, sustain: 0, release: 0.01 },
-      volume: -30,
-    }),
-  );
-  rimClick.chain(add(new Tone.Filter({ type: "bandpass", frequency: 3000, Q: 1.2 })), rimPan);
-  function rim(time, velocity) {
-    rimBody.triggerAttackRelease("B4", 0.04, time, velocity);
-    rimClick.triggerAttackRelease(0.012, time, velocity);
-  }
+  const crossStick = add(kit("drums", { levels: { rim: MIX.rim } }).connect(rimPan));
+  const rim = (time, velocity) => crossStick.play("rim", time, velocity);
 
-  // Shaker: soft 16th-note ticks of band-limited noise, a little right
-  const shakerSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.006, decay: 0.05, sustain: 0, release: 0.02 },
-      volume: -33,
-    }),
-  );
-  shakerSynth.chain(
-    add(new Tone.Filter(4000, "highpass")),
-    add(new Tone.Filter({ type: "lowpass", frequency: 6500, rolloff: -12 })),
-    add(new Tone.Panner(0.35)),
-    drumBus,
-  );
-  const shake = (time, velocity) => shakerSynth.triggerAttackRelease(0.03, time, velocity);
+  // Shaker: soft 16th notes, a little right
+  const shaker = add(kit("hand-percussion", { levels: { shaker: MIX.shaker } }));
+  shaker.chain(add(new Tone.Filter({ type: "lowpass", frequency: 7000, rolloff: -12 })), add(new Tone.Panner(0.35)), drumBus);
+  const shake = (time, velocity) => shaker.play("shaker", time, velocity);
 
   // Brushes: taps on the eighths, and a sweep on 2 and 4
   const brushSynth = add(
@@ -574,18 +516,13 @@ export function createSong() {
   swishSynth.chain(add(new Tone.Filter({ type: "bandpass", frequency: 1500, Q: 0.5 })), drumBus);
   const swish = (time, velocity) => swishSynth.triggerAttackRelease(0.12, time, velocity);
 
-  // A brushed cymbal to mark the start of a section
-  const cymbalSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.003, decay: 1.6, sustain: 0, release: 0.3 },
-      volume: -31,
-    }),
-  );
+  // A soft cymbal to mark the start of a section: the gentlest of the
+  // recorded hits (the velocity is scaled down to reach them)
   const cymbalTone = add(new Tone.Filter({ type: "lowpass", frequency: 7500, rolloff: -12 }));
-  cymbalSynth.chain(add(new Tone.Filter(3200, "highpass")), cymbalTone, drumBus);
+  const cymbalHit = add(kit("drums", { levels: { crash: MIX.cymbal } }));
+  cymbalHit.chain(cymbalTone, drumBus);
   cymbalTone.connect(verbSend(0.3));
-  const cymbal = (time, velocity) => cymbalSynth.triggerAttackRelease(1.4, time, velocity);
+  const cymbal = (time, velocity) => cymbalHit.play("crash", time, velocity * 0.6);
 
   // Swell: a brush swirl that rises into the bridges and the final A
   const swellFilter = add(new Tone.Filter({ type: "bandpass", frequency: 400, Q: 1 }));
@@ -622,9 +559,7 @@ export function createSong() {
     if (d.swish && (step === 4 || step === 12)) swish(time, d.swish);
   }
 
-  // ── Flute: a sine (with a whisper of overtones) and a breath of
-  //    filtered noise that puffs at the start of each note and stays
-  //    under it. The vibrato blooms only on longer notes. ──────────
+  // ── Flute: a recorded flute, with its own breath and vibrato ──
   const fluteBus = add(new Tone.Gain(1));
   const fluteOut = add(new Tone.Panner(0.06).connect(out));
   fluteBus.chain(
@@ -636,58 +571,19 @@ export function createSong() {
   fluteOut.connect(fluteVerb);
   fluteOut.connect(echoSend(0.1));
 
-  const fluteSynth = add(
-    new Tone.Synth({
-      oscillator: { type: "custom", partials: [1, 0.12, 0.05, 0.02] },
-      envelope: { attack: 0.045, decay: 0.2, sustain: 0.88, release: 0.16 },
-      portamento: 0.012,
-      volume: -13,
-    }).connect(fluteBus),
-  );
-  // Vibrato: a 5 Hz LFO, its depth (in cents) set per note by vibratoDepth
-  const vibratoDepth = add(new Tone.Gain(0).connect(fluteSynth.detune));
-  add(new Tone.LFO({ frequency: 5.2, min: -1, max: 1 }).start()).connect(vibratoDepth);
-
-  // Breath: pink noise, always running, through a bandpass that follows the note
-  const breathFilter = add(new Tone.Filter({ type: "bandpass", frequency: 1800, Q: 0.9 }));
-  const breathEnvelope = add(new Tone.AmplitudeEnvelope({ attack: 0.012, decay: 0.16, sustain: 0.3, release: 0.12 }));
-  const breath = add(new Tone.Noise({ type: "pink", volume: -6 }));
-  breath.chain(breathFilter, breathEnvelope, add(new Tone.Gain(0.25)), fluteBus);
-  breath.start();
+  const fluteSynth = add(sampler("flute", { release: 0.16, volume: MIX.flute }).connect(fluteBus));
 
   function flute(time, line, index, level = 1) {
     const n = lineAt(line, index);
     if (!n) return;
     const duration = Math.max(0.08, steps(n.length) - 0.03);
-    const frequency = hz(midiOf(n.note));
     const velocity = level * (0.8 + 0.15 * hash(index, n.length, 7));
-    fluteSynth.triggerAttackRelease(frequency, duration, time, velocity);
-    breathFilter.frequency.rampTo(Math.min(4500, Math.max(1200, frequency * 3)), 0.02, time);
-    breathEnvelope.triggerAttackRelease(duration, time, velocity);
-    // Straight tone at first, then the vibrato eases in
-    const depth = vibratoDepth.gain;
-    depth.cancelAndHoldAtTime(time);
-    depth.linearRampToValueAtTime(0, time + 0.03);
-    if (duration > 0.3) {
-      depth.linearRampToValueAtTime(3, time + 0.18);
-      depth.linearRampToValueAtTime(13, time + Math.min(0.8, duration * 0.7));
-    }
+    fluteSynth.triggerAttackRelease(n.note, duration, time, velocity);
   }
 
-  // ── Piano: a warm FM piano, brighter on the attack, a little right ──
-  const pianoTone = add(new Tone.Filter({ type: "lowpass", frequency: 4500, rolloff: -12 }));
-  const piano = add(
-    new Tone.PolySynth(Tone.FMSynth, {
-      harmonicity: 1,
-      modulationIndex: 2,
-      oscillator: { type: "custom", partials: [1, 0.42, 0.2, 0.1, 0.05] },
-      modulation: { type: "sine" },
-      envelope: { attack: 0.003, decay: 1.6, sustain: 0, release: 0.45 },
-      modulationEnvelope: { attack: 0.002, decay: 0.35, sustain: 0.2, release: 0.4 },
-      volume: -5,
-    }),
-  );
-  piano.maxPolyphony = 16;
+  // ── Piano: a recorded grand, a little right ──
+  const pianoTone = add(new Tone.Filter({ type: "lowpass", frequency: 6000, rolloff: -12 }));
+  const piano = add(sampler("piano", { release: 0.45, volume: MIX.piano }));
   piano.chain(pianoTone, add(new Tone.Panner(0.22)), out);
   pianoTone.connect(verbSend(0.24));
   pianoTone.connect(echoSend(0.05));
@@ -705,40 +601,37 @@ export function createSong() {
     });
   }
 
-  // ── Strings: soft detuned saws, slow to speak, behind a dark filter ──
+  // ── Strings: a recorded section, played softly, eased in ──────
   const stringsBus = add(new Tone.Gain(0).connect(out));
   stringsBus.connect(verbSend(0.45));
-  const strings = add(
-    new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: "fatsawtooth", count: 3, spread: 24 },
-      envelope: { attack: 0.8, decay: 0.4, sustain: 0.85, release: 1.6 },
-      volume: -27,
-    }),
-  );
-  strings.maxPolyphony = 20; // the pad and the line, plus notes still releasing
+  const strings = add(sampler("strings", { attack: 0.3, release: 1.2, volume: MIX.strings }));
   strings.chain(
-    add(new Tone.Filter({ type: "lowpass", frequency: 1900, rolloff: -24 })),
+    add(new Tone.Filter({ type: "lowpass", frequency: 4000, rolloff: -12 })),
     add(new Tone.Filter(170, "highpass")),
     stringsBus,
   );
 
   // The pad holds the guitar's top three notes. A note that carries on
-  // into the next chord is held, not played again, like a real section.
+  // into the next chord is held, not played again, like a real section,
+  // though a long one is bowed again every two bars (a recording lasts
+  // about eight seconds).
   const stringsOn = (bar) => {
     if (bar < 0 || bar >= info.length) return false;
     const s = sectionAt(info, bar);
     return s.role === "last" || (s.type === "coda" && s.bar < 2);
   };
-  const padAt = (bar, half) => (stringsOn(bar) ? harmonyAt(bar)[half].v.slice(1) : []);
+  const BOW = 4; // half bars
+  // The pad's notes in half bar h (counted from the start of the song)
+  const padAt = (h) => (stringsOn(Math.floor(h / 2)) ? harmonyAt(Math.floor(h / 2))[h % 2].v.slice(1) : []);
   function stringPad(time, bar, step) {
     if (step % 8) return;
-    const half = step / 8;
-    const before = half ? padAt(bar, 0) : padAt(bar - 1, 1);
-    const fresh = bar === firstBar && step === 0;
-    for (const note of padAt(bar, half)) {
-      if (!fresh && before.includes(note)) continue;
-      let run = 1; // how many half bars this note lasts
-      while (run < 40 && padAt(bar + Math.floor((half + run) / 2), (half + run) % 2).includes(note)) run++;
+    const h = bar * 2 + step / 8;
+    for (const note of padAt(h)) {
+      let held = 0; // how many half bars it has sounded already (since playback started)
+      while (h - held > firstBar * 2 && padAt(h - held - 1).includes(note)) held++;
+      if (held % BOW) continue;
+      let run = 1; // how many half bars this bow lasts
+      while (run < BOW && padAt(h + run).includes(note)) run++;
       strings.triggerAttackRelease(note, steps(run * 8) - 0.04, time, 0.5);
     }
   }
@@ -847,10 +740,7 @@ export function createSong() {
       comp(time, bar, step, sb < 4 ? "main" : "clave");
       thumb(time, bar, step);
     } else if (sb === 6) {
-      if (step === 0) {
-        guitar.set({ envelope: { decay: 12 } }); // let the last notes ring like a harp
-        guitar.triggerAttackRelease("D2", steps(15), time, 0.62);
-      }
+      if (step === 0) guitar.triggerAttackRelease("D2", steps(15), time, 0.62);
       if (step % 2 === 0) {
         // Notes the last chord plays again stop for it; the top ones ring on.
         const note = CODA_ARPEGGIO[step / 2];
@@ -879,10 +769,7 @@ export function createSong() {
       if (bar >= info.length) return;
       const first = bar * 16 + step !== expected;
       expected = bar * 16 + step + 1;
-      if (first) {
-        firstBar = bar;
-        guitar.set({ envelope: { decay: GUITAR_DECAY } }); // in case the coda's long ring is still set
-      }
+      if (first) firstBar = bar;
       const section = sectionAt(info, bar);
       const position = bar + step / 16;
 

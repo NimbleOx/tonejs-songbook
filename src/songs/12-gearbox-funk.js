@@ -25,6 +25,9 @@
 //   100  Outro        the filter closes, the band powers down (tape stop)
 //                     and one last chord rings out
 //
+//  The horn section is recorded (see src/lib/samples.js): trumpets
+//  and trombones. The rest is synthesized, robots and all.
+//
 //  Like Gravity Well, one conductor function runs on every 16th note
 //  (at the bottom) and works everything out from (bar, step, section),
 //  so you can jump to any section and it plays right.
@@ -40,6 +43,7 @@ import {
   sectionAt,
   steps,
 } from "../lib/music.js";
+import { loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Gearbox Funk",
@@ -351,6 +355,12 @@ function harmonyAt(section, b) {
       return b < 4 ? VAMP[b % 4] : Bbm9;
   }
 }
+
+// The recordings the song plays; the player loads them before it starts.
+export const load = () => Promise.all(["trumpet", "trombone"].map(loadSamples));
+
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+const VOLUME = { trumpets: -16, trombones: -18 };
 
 export function createSong() {
   const { add, dispose } = collector();
@@ -682,24 +692,23 @@ export function createSong() {
     lead.detune.linearRampToValueAtTime(1200, time + length);
   }
 
-  // ── Brass: a saw poly synth with a fast attack; every stab
-  //    blips a shared lowpass open and shut
+  // ── Brass: recorded trumpets on the top notes of each chord and
+  //    trombones under them; every stab blips a shared lowpass open
+  //    and shut
   const brassFilter = add(new Tone.Filter({ type: "lowpass", frequency: 800, rolloff: -24, Q: 2 }));
-  const brass = add(
-    new Tone.PolySynth({
-      voice: Tone.Synth,
-      maxPolyphony: 12,
-      options: {
-        // count 3 is FatOscillator's default: a voice built mid-song then has
-        // nothing to rebuild, so Tone never stops oscillators without a time
-        oscillator: { type: "fatsawtooth", count: 3, spread: 16 },
-        envelope: { attack: 0.006, decay: 0.2, sustain: 0.55, release: 0.1 },
-      },
-      volume: -20.5,
-    }),
-  );
-  brass.chain(brassFilter, add(new Tone.Filter(160, "highpass")), musicBus);
+  const trumpets = add(sampler("trumpet", { release: 0.1, volume: VOLUME.trumpets }).connect(brassFilter));
+  const trombones = add(sampler("trombone", { release: 0.1, volume: VOLUME.trombones }).connect(brassFilter));
+  brassFilter.chain(add(new Tone.Filter(160, "highpass")), musicBus);
   brassFilter.connect(send(0.25));
+  const midiOf = (note) => Tone.Frequency(note).toMidi();
+  const brass = {
+    triggerAttackRelease(notes, length, time, velocity) {
+      const sorted = [...notes].sort((a, b) => midiOf(a) - midiOf(b));
+      const low = Math.floor(sorted.length / 2);
+      trombones.triggerAttackRelease(sorted.slice(0, low), length, time, velocity);
+      trumpets.triggerAttackRelease(sorted.slice(low), length, time, velocity);
+    },
+  };
 
   // bright: 0 = soft and dark, 1 = a full brassy blip
   function stab(chord, time, length, velocity = 0.85, bright = 0.9) {

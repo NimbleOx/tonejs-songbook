@@ -29,12 +29,16 @@
 //    Fade       56  the light comes back once, the motif's first half
 //                   left hanging (bar 60), a last chime, and out
 //
+//  The plucks are a recorded harp (see src/lib/samples.js); the glass
+//  sounds, pads and drone are synthesized.
+//
 //  Like Gravity Well, everything is decided by one conductor function
 //  that runs on every 16th note (at the bottom), so you can start at
 //  any section and it plays right.
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { automation, collector, everyStep, lineAt, sectionAt, steps } from "../lib/music.js";
+import { loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Glasshouse",
@@ -207,6 +211,12 @@ const ECHO = automation([[0, 0.35], [28, 0.42], [36, 0.5], [42, 0.42], [44, 0.35
 // 1.4 is about +3 dB: an ambient piece, but not one you have to turn up
 const MASTER = automation([[0, 1.4], [64, 1.4], [68, 0]]);
 
+// The recordings the song plays; the player loads them before it starts.
+export const load = () => loadSamples("harp");
+
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+const VOLUME = { harp: -14.5 };
+
 export function createSong() {
   const { add, dispose } = collector();
 
@@ -300,19 +310,10 @@ export function createSong() {
   const bellEcho = echo(0.35);
   bellPan.connect(bellEcho);
 
-  // ── Plucks: soft, harp-like (a saw through a quickly closing
-  //    filter, then another lowpass) ──────────────────────────────
+  // ── Plucks: a soft harp ──────────────────────────────────────
   const pluckPan = add(new Tone.Panner(0));
-  const pluck = add(
-    new Tone.PolySynth(Tone.MonoSynth, {
-      oscillator: { type: "sawtooth" },
-      filter: { type: "lowpass", Q: 1, rolloff: -12 },
-      envelope: { attack: 0.004, decay: 0.5, sustain: 0, release: 0.3 },
-      filterEnvelope: { attack: 0.004, decay: 0.25, sustain: 0.1, release: 0.3, baseFrequency: 250, octaves: 3.2 },
-      volume: -19,
-    }),
-  );
-  pluck.chain(add(new Tone.Filter({ type: "lowpass", frequency: 3000, rolloff: -12 })), pluckPan, out);
+  const pluck = add(sampler("harp", { release: 1.2, volume: VOLUME.harp }));
+  pluck.chain(add(new Tone.Filter({ type: "lowpass", frequency: 4500, rolloff: -12 })), pluckPan, out);
   pluckPan.connect(send(0.4));
   pluckPan.connect(echo(0.3));
 

@@ -1,5 +1,5 @@
 import * as Tone from "tone";
-import { createArrangement } from "../lib/arranged-song.js";
+import { createArrangement, loadArrangement } from "../lib/arranged-song.js";
 import { collector, everyStep, lineAt, sectionAt, steps } from "../lib/music.js";
 
 export const info = {
@@ -24,7 +24,7 @@ export const info = {
 const rest = ". . . . | . . . . | . . . . | . . . .";
 const score = {
   sound: { chords: "felt", lead: "glass", accent: "mallet", bassWave: "sine",
-    bassVolume: -9, kickVolume: -11, snareVolume: -12, room: .57, echo: .65, delay: "8n.", feedback: .34 },
+    bassVolume: -9, padVolume: -3, kickVolume: -11, snareVolume: -12, room: .57, echo: .65, delay: "8n.", feedback: .34 },
   harmony: {
     A: ["F1 Ab3 C4 Eb4 G4", "F1 Ab3 C4 Eb4 G4", "Db2 Ab3 C4 Db4 F4", "Eb2 G3 Bb3 Db4 F4"],
     rim: ["Db2 Ab3 C4 Eb4 F4", "Ab1 Ab3 Bb3 C4 Eb4", "Eb2 G3 Bb3 Eb4 F4", "F1 Ab3 C4 Eb4 G4"],
@@ -74,6 +74,8 @@ const riffs = {
     ". . . Eb2 | - . Bb2 - | . . G2 - | . . . .",
   ],
 };
+
+export const load = () => loadArrangement(score);
 
 export function createSong() {
   const { add, dispose } = collector();

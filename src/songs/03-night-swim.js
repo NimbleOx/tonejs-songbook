@@ -20,6 +20,10 @@
 //  moves to Dbmaj9 → Eb9 → Cm11 → Fm9). The stabs play rootless
 //  voicings and leave the roots to the bass.
 //
+//  The shaker, congas and rim clicks are recordings (see
+//  src/lib/samples.js); the kick, hats and claps are drum-machine
+//  sounds, as in the style.
+//
 //  One conductor function runs on every 16th note (at the bottom) and
 //  works everything out from the bar and step, so you can jump to any
 //  section and it plays right. Slow changes (the stab filter opening
@@ -27,6 +31,7 @@
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { automation, collector, everyStep, hit, lineAt, noteAt, sectionAt, steps } from "../lib/music.js";
+import { kit, loadSamples } from "../lib/samples.js";
 
 // The main sections share one function; `halves` says what plays in each
 // 8-bar half: bass and stabs patterns (see BASS and STABS), percussion
@@ -241,6 +246,13 @@ function hash(bar, step, salt = 0) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+// The recordings the song plays; the player loads them before it starts.
+export const load = () => Promise.all(["drums", "hand-percussion"].map(loadSamples));
+
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+// rim and toms are set against the congas.
+const VOLUME = { shaker: -27, congas: -9, rim: 0, toms: 0 };
+
 export function createSong() {
   const { add, dispose } = collector();
 
@@ -306,21 +318,15 @@ export function createSong() {
   hatSynth.chain(add(new Tone.Filter(8000, "highpass")), add(new Tone.Panner(0.18)), drumFilter);
   const hat = (time, velocity = 1) => hatSynth.triggerAttack(time, velocity);
 
-  // Shaker: very short noise ticks on every 16th (the swing shuffles them), a touch to the left
-  const shakerSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.004, decay: 0.045, sustain: 0, release: 0.02 },
-      volume: -31,
-    }),
-  );
-  shakerSynth.chain(
-    add(new Tone.Filter(7000, "highpass")),
-    add(new Tone.Filter(12000, "lowpass")),
+  // Shaker: on every 16th (the swing shuffles them), a touch to the left
+  const shaker = add(kit("hand-percussion", { volume: VOLUME.shaker }));
+  shaker.chain(
+    add(new Tone.Filter(500, "highpass")),
+    add(new Tone.Filter({ type: "lowpass", frequency: 9000, rolloff: -12 })),
     add(new Tone.Panner(-0.22)),
     drumFilter,
   );
-  const shake = (time, velocity) => shakerSynth.triggerAttack(time, velocity);
+  const shake = (time, velocity) => shaker.play("shaker", time, velocity);
 
   // Clap: three quick bursts of noise and a softer tail, through a bandpass
   const clapTone = add(new Tone.Filter({ type: "bandpass", frequency: 1300, Q: 0.9 }));
@@ -345,28 +351,28 @@ export function createSong() {
     clapTail.triggerAttack(time + 0.022, velocity);
   }
 
-  // Percussion: a little tuned drum that plays rim clicks and congas
-  const percSynth = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.015,
-      octaves: 1.8,
-      oscillator: { type: "sine" },
-      envelope: { attack: 0.001, decay: 0.22, sustain: 0, release: 0.04 },
-      volume: -18,
-    }),
-  );
-  percSynth.chain(add(new Tone.Panner(-0.12)), drumFilter);
+  // Percussion: congas, and rim clicks and toms from the drum kit
+  const percPan = add(new Tone.Panner(-0.12).connect(drumFilter));
+  const congas = add(kit("hand-percussion", { volume: VOLUME.congas }).connect(percPan));
+  const shells = add(kit("drums", { volume: VOLUME.congas, levels: { rim: VOLUME.rim, tom: VOLUME.toms, tomLow: VOLUME.toms } }));
+  shells.connect(percPan);
   const PERC_SOUND = {
-    r: { note: "F5", length: 0.012, velocity: 0.45 },
-    h: { note: "Eb4", length: 0.16, velocity: 0.7 },
-    l: { note: "Ab3", length: 0.22, velocity: 0.85 },
+    r: { drums: shells, hit: "rim", velocity: 0.45 },
+    h: { drums: congas, hit: "congaHigh", velocity: 0.7 },
+    l: { drums: congas, hit: "congaLow", velocity: 0.85 },
   };
   function percussion(time, bar, step, name, level = 1) {
     const p = noteAt(pick(PERC[name], bar), step);
     if (!p) return;
     const sound = PERC_SOUND[p.symbol];
     const velocity = sound.velocity * level * (0.85 + 0.15 * hash(bar, step, 6));
-    percSynth.triggerAttackRelease(sound.note, sound.length, time, velocity);
+    sound.drums.play(sound.hit, time, velocity);
+  }
+  const rimClick = (time, velocity) => shells.play("rim", time, velocity);
+  // A tom tuned to a MIDI note: the floor tom up to B flat, the rack tom above
+  function tom(midi, time, velocity) {
+    const [drum, base] = midi < 59 ? ["tomLow", 53] : ["tom", 60];
+    shells.play(drum, time, velocity, { rate: 2 ** ((midi - base) / 12) });
   }
 
   // The standard kit; options switch parts on and off.
@@ -644,7 +650,7 @@ export function createSong() {
     });
     if (last) {
       if (step === 0) swell(time, steps(16));
-      if (step >= 12) percSynth.triggerAttackRelease("F5", 0.012, time, 0.25 + (step - 12) * 0.1); // rim roll
+      if (step >= 12) rimClick(time, 0.25 + (step - 12) * 0.1); // rim roll
     }
   }
 
@@ -751,7 +757,7 @@ export function createSong() {
     if (sb >= 6) {
       const k = (sb - 6) * 16 + step;
       if (sb === 7 || step % 2 === 0) {
-        percSynth.triggerAttackRelease(hz(53 + Math.round((k * 12) / 28)), 0.12, time, 0.45 + (0.45 * k) / 28);
+        tom(53 + Math.round((k * 12) / 28), time, 0.45 + (0.45 * k) / 28);
       }
     }
 

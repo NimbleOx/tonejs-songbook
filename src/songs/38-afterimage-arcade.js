@@ -1,4 +1,4 @@
-import { createArrangement } from "../lib/arranged-song.js";
+import { createArrangement, loadArrangement } from "../lib/arranged-song.js";
 
 // Electro rather than straight disco: syncopated kicks, clipped bass answers,
 // and a narrow triangle hook. The B section changes to C Lydian colours.
@@ -38,4 +38,5 @@ export const score = {
     float: { kick: "x.......x.......", hat: "..o...o...o...o.", bass: "r-------f-------", comp: "x.......o.......", chordLength: 7 },
   },
 };
+export const load = () => loadArrangement(score);
 export const createSong = () => createArrangement(info, score);

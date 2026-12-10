@@ -32,6 +32,10 @@
 //   104  Outro         the hook again with the brass under it, resolving to
 //                      the tonic as everything fades
 //
+//  The drums, claps and strings are recordings (see src/lib/samples.js).
+//  The bass, electric piano, guitar chops, brass and lead are the
+//  synthesizers they were on records like this.
+//
 //  Like Gravity Well, one conductor function runs on every 16th note
 //  (at the bottom) and works everything out from (bar, step, section),
 //  so playback can start at any section. Each chord is written once and
@@ -49,6 +53,7 @@ import {
   sectionAt,
   steps,
 } from "../lib/music.js";
+import { kit, loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Pastel Highway",
@@ -364,7 +369,7 @@ const FILLS = {
     { from: 12, line: "s.hl" },
   ],
 };
-const TOMS = { h: "C3", m: "A2", l: "F2" };
+const TOMS = { h: ["tom", 2 ** (3 / 12)], m: ["tom", 1], l: ["tomLow", 1] }; // [hit, rate]
 const CRASH = { intro: 1, verse: 0.55, chorus: 1, bridge: 0.6, outro: 0.8 }; // on each section's first beat
 
 function fillFor(section, b, bar) {
@@ -449,6 +454,13 @@ function closeHarmony(top, c, key) {
 // The sub plays the bass note folded down to E2 or below.
 const fold = (m) => (m > 40 ? fold(m - 12) : m);
 
+// The recordings the song plays; the player loads them before it starts.
+export const load = () => Promise.all(["drums", "hand-percussion", "strings"].map(loadSamples));
+
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+// ghost, toms and openHat are set against the rest of their kit.
+const VOLUME = { kick: 0, snare: -8.5, ghost: -13, toms: 0, claps: -21, hats: -31, openHat: 0, crash: -39, strings: -19.5 };
+
 export function createSong() {
   const { add, dispose } = collector();
 
@@ -492,105 +504,43 @@ export function createSong() {
   }
 
   // ── Drums ───────────────────────────────────────────────────
-  const kickSynth = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.045,
-      octaves: 5,
-      envelope: { attack: 0.001, decay: 0.32, sustain: 0, release: 0.05 },
-      volume: -9.5,
-    }).connect(drumBus),
-  );
+  // The recorded kit: kick dry; snare, ghosts and toms with a little room
+  const kick1 = add(kit("drums", { volume: VOLUME.kick }).connect(drumBus));
+  const shells = add(kit("drums", { volume: VOLUME.snare, levels: { ghost: VOLUME.ghost, tom: VOLUME.toms, tomLow: VOLUME.toms } }));
+  const snareTone = add(new Tone.Filter({ type: "lowpass", frequency: 6000, rolloff: -12 }));
+  shells.chain(snareTone, drumBus);
+  snareTone.connect(send(0.15));
 
-  // Snare: a noise crack plus a short pitched body. The body synth also plays the toms.
-  const snareNoise = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.17, sustain: 0, release: 0.03 },
-      volume: -17,
-    }),
-  );
-  const snareTone = add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -24 }));
-  snareNoise.chain(add(new Tone.Filter(250, "highpass")), snareTone, drumBus);
-  snareTone.connect(send(0.18));
-  const body = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.03,
-      octaves: 2,
-      envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.05 },
-      volume: -17,
-    }).connect(drumBus),
-  );
-  body.connect(send(0.12));
-
-  // Clap: three quick noise bursts through a bandpass, with a roomy tail
-  const clapSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.12, sustain: 0, release: 0.03 },
-      volume: -16.5,
-    }),
-  );
-  const clapTone = add(new Tone.Filter({ type: "bandpass", frequency: 1200, Q: 0.9 }));
-  clapSynth.chain(clapTone, add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -24 })), drumBus);
+  // Claps, with a roomy tail
+  const claps = add(kit("hand-percussion", { volume: VOLUME.claps }));
+  const clapTone = add(new Tone.Filter({ type: "lowpass", frequency: 6000, rolloff: -12 }));
+  claps.chain(clapTone, drumBus);
   clapTone.connect(send(0.3));
 
-  // Hats: filtered white noise, closed and open, a little to the right. A steep
-  // lowpass keeps them silky rather than sizzly.
+  // Hats, closed and open, a little to the right. A lowpass keeps them
+  // silky rather than sizzly.
   const hatPan = add(new Tone.Panner(0.25).connect(drumBus));
-  const hatTone = add(new Tone.Filter({ type: "lowpass", frequency: 9500, rolloff: -24 }).connect(hatPan));
-  const hatSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.03, sustain: 0, release: 0.02 },
-      volume: -33.5,
-    }),
-  );
-  hatSynth.chain(add(new Tone.Filter(8000, "highpass")), hatTone);
-  const openSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.002, decay: 0.2, sustain: 0, release: 0.05 },
-      volume: -36,
-    }),
-  );
-  openSynth.chain(add(new Tone.Filter(7000, "highpass")), hatTone);
+  const hatTone = add(new Tone.Filter({ type: "lowpass", frequency: 8500, rolloff: -12 }).connect(hatPan));
+  const hats = add(kit("drums", { volume: VOLUME.hats, levels: { hatOpen: VOLUME.openHat } }));
+  hats.chain(add(new Tone.Filter(500, "highpass")), hatTone);
 
-  // Crash: pink noise, long decay, kept dark and in the background
-  const crashSynth = add(
-    new Tone.NoiseSynth({
-      noise: { type: "pink" },
-      envelope: { attack: 0.001, decay: 1.8, sustain: 0, release: 0.1 },
-      volume: -32,
-    }),
-  );
-  const crashTone = add(new Tone.Filter({ type: "lowpass", frequency: 6000, rolloff: -24 }));
-  crashSynth.chain(add(new Tone.Filter(3000, "highpass")), crashTone, drumBus);
+  // Crash: kept dark and in the background
+  const crashes = add(kit("drums", { volume: VOLUME.crash }));
+  const crashTone = add(new Tone.Filter({ type: "lowpass", frequency: 6000, rolloff: -12 }));
+  crashes.chain(add(new Tone.Filter(400, "highpass")), crashTone, drumBus);
   crashTone.connect(send(0.3));
 
   const kick = (time, velocity = 1) => {
-    kickSynth.triggerAttackRelease("G1", 0.2, time, velocity);
+    kick1.play("kick", time, velocity);
     duck(time);
   };
-  function snare(time, velocity = 1) {
-    snareNoise.envelope.decay = 0.17;
-    snareNoise.triggerAttackRelease(0.06, time, velocity);
-    body.triggerAttackRelease("F3", 0.06, time, velocity * 0.8);
-  }
-  function ghost(time, velocity) {
-    snareNoise.envelope.decay = 0.05;
-    snareNoise.triggerAttackRelease(0.02, time, velocity);
-  }
-  function clap(time, velocity = 1) {
-    clapSynth.envelope.decay = 0.012;
-    clapSynth.triggerAttackRelease(0.004, time, velocity * 0.7);
-    clapSynth.triggerAttackRelease(0.004, time + 0.011, velocity * 0.6);
-    clapSynth.envelope.decay = 0.12;
-    clapSynth.triggerAttackRelease(0.02, time + 0.022, velocity);
-  }
-  const tom = (time, note, velocity = 0.85) => body.triggerAttackRelease(note, 0.15, time, velocity);
-  const hat = (time, velocity) => hatSynth.triggerAttackRelease(0.03, time, velocity);
-  const openHat = (time, velocity) => openSynth.triggerAttackRelease(0.12, time, velocity);
-  const crash = (time, velocity = 1) => crashSynth.triggerAttackRelease(1, time, velocity);
+  const snare = (time, velocity = 1) => shells.play("snare", time, velocity);
+  const ghost = (time, velocity) => shells.play("ghost", time, velocity);
+  const clap = (time, velocity = 1) => claps.play("claps", time, velocity);
+  const tom = (time, [hitName, rate], velocity = 0.85) => shells.play(hitName, time, velocity, { rate });
+  const hat = (time, velocity) => hats.play("hat", time, velocity);
+  const openHat = (time, velocity) => hats.play("hatOpen", time, velocity);
+  const crash = (time, velocity = 1) => crashes.play("crash", time, velocity);
 
   // ── Bass: a saw through a resonant lowpass with a very fast filter
   //    envelope (thumbs thump, pops snap, ghosts tick), plus a sine sub
@@ -734,31 +684,14 @@ export function createSong() {
     brass.triggerAttackRelease(voices.map(hz), length, time, velocity);
   }
 
-  // ── Strings: two detuned saws per note, slow attack, through the ensemble
-  const stringTone = add(new Tone.Filter({ type: "lowpass", frequency: 3800, rolloff: -24 }));
+  // ── Strings: slow attack, through the ensemble. The runs into the
+  //    choruses are a second section that bows quickly. ─────────
+  const stringTone = add(new Tone.Filter({ type: "lowpass", frequency: 6000, rolloff: -12 }));
   const stringLevel = add(new Tone.Gain(0)); // follows STRINGS
-  const strings = add(
-    new Tone.PolySynth({
-      voice: Tone.Synth,
-      maxPolyphony: 24,
-      options: {
-        oscillator: { type: "fatsawtooth", count: 3, spread: 30 },
-        envelope: { attack: PAD.attack, decay: 0.5, sustain: 0.85, release: PAD.release },
-      },
-      volume: -27,
-    }),
-  );
-  strings.chain(stringTone, stringLevel, ensemble);
+  stringTone.chain(stringLevel, ensemble);
   stringLevel.connect(send(0.35));
-
-  // Swap between the pad envelope and the fast one for runs. Only called
-  // just before a trigger; the envelope is read when a note starts.
-  let stringEnvelope = PAD;
-  function useStringEnvelope(envelope) {
-    if (envelope === stringEnvelope) return;
-    strings.set({ envelope: { attack: envelope.attack, release: envelope.release } });
-    stringEnvelope = envelope;
-  }
+  const strings = add(sampler("strings", { ...PAD, volume: VOLUME.strings }).connect(stringTone));
+  const stringRuns = add(sampler("strings", { ...RUN_ENVELOPE, volume: VOLUME.strings }).connect(stringTone));
 
   // ── Lead: a soft, rounded wave (between triangle and saw), a little
   //    portamento, and vibrato that only fades in on long notes
@@ -950,10 +883,9 @@ export function createSong() {
     if (!on) return;
     // The run into a chorus, up the scale of the chord that leads there
     if (intoChorus(section, b) && step >= 8) {
-      useStringEnvelope(RUN_ENVELOPE);
       const { chord: c, key } = harmonyAt(bar, 8);
       const note = 72 + ((c.bass + key) % 12) + RUN[step - 8];
-      strings.triggerAttackRelease(hz(note), steps(1) * 0.9, time, 0.45 + 0.06 * (step - 8));
+      stringRuns.triggerAttackRelease(hz(note), steps(1) * 0.9, time, 0.45 + 0.06 * (step - 8));
       return;
     }
     // Chords: on every change, held until the next one
@@ -961,7 +893,6 @@ export function createSong() {
     const final = type === "outro" && b >= 6;
     if (step === 0 || (step === 8 && harmony.split && !final)) {
       if (final && b === 7) return;
-      useStringEnvelope(PAD);
       const length = final ? steps(30) : steps(harmony.split || intoChorus(section, b) ? 8 : 16) + 0.05;
       const { chord: c, key } = harmony;
       strings.triggerAttackRelease(c.ep.map((m) => hz(m + 12 + key)), length, time, 0.6);
