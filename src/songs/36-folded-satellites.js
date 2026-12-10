@@ -18,7 +18,7 @@ export const info = {
   ],
 };
 export const score = {
-  sound: { chords: "felt", lead: "vibes", accent: "glass", room: .77, echo: .45, kickVolume: -17, bassVolume: -18, chordsVolume: -1, leadVolume: 1 }, arpLength: 1,
+  sound: { chords: "felt", lead: "vibes", accent: "glass", room: .77, roomVolume: -2.5, echo: .45, kickVolume: -17, bassVolume: -18, chordsVolume: -1, leadVolume: 0 }, arpLength: 1,
   harmony: {
     A: ["A1 C4 E4 G4 B4", "F2 C4 E4 A4 B4", "C2 B3 D4 E4 G4", "E2 B3 D4 G#4 A4", "A1 C4 E4 G4 B4", "D2 C4 E4 F4 A4", "F2 C4 E4 G4 A4", "E2 B3 D4 G#4 B4"],
     B: ["C2 E3 G3 B3 D4", "G1 D3 G3 A3 B3", "F2 E3 G3 A3 C4", "F2 E3 G3 A3 C4", "D2 F3 A3 C4 E4", "G1 F3 A3 B3 D4", "C2 E3 G3 B3 D4", "E2 E3 G#3 B3 D4"],

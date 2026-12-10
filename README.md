@@ -137,12 +137,21 @@ Songs built on `src/lib/arranged-song.js` choose recorded presets by name instea
 (`sound: { chords: "piano", lead: "piano", bass: "piano" }`) and export
 `load = () => loadArrangement(score)`. The recorded presets are `piano`, `felt` (the
 same piano, darkened), `strings` (also every song's pad), `guitar` (steel strings),
-`nylon`, `marimba`, `vibes`, `trumpet`, `horn` and `clarinet`. `mallet`, `brass` and
-`reed` are their synthesized counterparts, kept for songs that want a machine's
-sound, as are `electric`, `glass`, `organ`, `analog` and `pluck`. `kit: true` plays
+`nylon`, `marimba`, `vibes`, `trumpet`, `horn`, `clarinet` and `violin` (solo).
+`mallet`, `brass` and `reed` are their synthesized counterparts, kept for songs that
+want a machine's sound, as are `electric`, `glass`, `organ`, `analog` and `pluck`. `kit: true` plays
 the drums on the recorded kit, and an object swaps single drums for other hits:
 Red Mesa Wire's `kit: { rim: "hand-percussion/congaHigh", hat: "hand-percussion/shaker" }`.
 Ink on the Platform is the example.
+
+The shared engine plays with a player's feel. The recorded presets, `electric` and
+`organ` land a few milliseconds behind the beat, by a different amount on every note,
+and no two notes are quite as loud; guitars strum back up on the off-beats. A recorded
+kit gets the same feel, its snare laying back the most. Synthesizers and drum machines
+keep exact time. The feel is the same on every playback; `sound: { feel: .5 }` halves
+it and `feel: 0` turns it off. The engine's room is a convolution reverb whose impulse
+`src/lib/room.js` builds once and keeps, so it is there from a section's first note;
+`room` (0 to 1) sets its size.
 
 The instruments (their names are what `sampler()` and `kit()` take):
 
@@ -415,6 +424,13 @@ Things that make a mix sound scratchy, and what to do instead:
 - **Too much above 6 kHz.** Wide supersaws, square and pulse waves, white-noise hats
   and claps all pile up up there. Lowpass supersaws and chip leads around 4–5.5 kHz,
   put a lowpass after noise drums, and keep hats quiet.
+- **Freeverb on pianos, strings and voices** rings metallically. Use a convolution
+  reverb: `new Tone.Convolver(roomImpulse(seconds))` with `roomImpulse` from
+  `src/lib/room.js` is ready at once, even after a section jump.
+- **Every played note exactly on the grid, at one loudness**, sounds like MIDI even on
+  recordings. Nudge played parts a few milliseconds late and vary their velocity a
+  little, by amounts from a hash of the bar and step so every playback is the same
+  (Lime & Linen's `late()`). Leave drum machines and sequenced synths on the grid.
 - **Aliased pulse waves.** Build narrow pulses from harmonics,
   `{ type: "custom", partials }` with `partials[n-1] = |2·sin(nπd) / (nπ)|` for duty `d`,
   instead of squaring off another wave.
