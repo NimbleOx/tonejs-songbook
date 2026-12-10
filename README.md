@@ -91,34 +91,68 @@ export function createSong() {
 
 ### Recorded instruments
 
-Synths are good at synth sounds, but a piano built from oscillators sounds like a
-cheap keyboard. For real instruments, play recordings with `Tone.Sampler`. They
-live in `public/samples/` (each folder has a README with its source and license),
-and `src/lib/samples.js` loads them.
+Synths are good at synth sounds, but a piano or a string section built from
+oscillators sounds like a cheap keyboard. For real instruments, play recordings.
+They live in `public/samples/` (each folder has a README with its source and
+license), and `src/lib/samples.js` plays them.
 
 A song that uses samples also exports `load()`, and the player waits for it before
 calling `createSong()`. The samples download the first time; after that every
 rebuild (Stop, a section jump, a save) reuses them, so they play at once:
 
 ```js
-import { loadSamples, sampler } from "../lib/samples.js";
+import { kit, loadSamples, sampler } from "../lib/samples.js";
 
-export const load = () => loadSamples("piano");
+export const load = () => Promise.all(["piano", "drums"].map(loadSamples));
 
 export function createSong() {
+  // Instruments with notes take the same calls as a PolySynth
   const piano = sampler("piano", { release: 0.8 }).toDestination();
   // piano.triggerAttackRelease(["C4", "E4", "G4"], "2n", time, 0.6);
+
+  // Kits play named hits; levels set them against each other, in dB
+  const drums = kit("drums", { volume: -6, levels: { hatPedal: -8 } }).toDestination();
+  // drums.play("snare", time, 0.7);
+  // drums.play("tom", time, 0.8, { rate: 0.8 }); // rate retunes a hit
 }
 ```
+
+Every recording is levelled when it's built, so volume 0 is about as loud on one
+instrument as another. Velocity sets how loud a note is and, where an instrument
+was recorded at more than one dynamic, which recording plays, so a soft note
+sounds soft rather than just quiet. Kits take turns between recordings of the
+same hit, so a repeated hit doesn't sound like a machine.
 
 Songs built on `src/lib/arranged-song.js` choose `"piano"` as a part's preset
 instead (`sound: { chords: "piano", lead: "piano", bass: "piano" }`) and export
 `load = () => loadArrangement(score)`. Ink on the Platform is the example.
 
-So far there's one instrument: **piano**, the Salamander Grand Piano (a Yamaha C5) by
-Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), about 2 MB.
-It has one velocity layer, so playing harder makes a note louder but not brighter.
-Anything licensed CC BY needs a credit in the page footer, as the piano has.
+The instruments (their names are what `sampler()` and `kit()` take):
+
+| Kind | Instruments |
+| --- | --- |
+| Keys | `piano`, `harmonium` (also a stand-in for bandoneon) |
+| Strings | `strings` (a section: cellos, violas, violins), `violin` (solo), `contrabass` (bowed), `contrabass-pizz` (plucked: jazz and tango bass), `harp`, `guitar-nylon`, `guitar-acoustic` |
+| Brass and wind | `trumpet`, `trumpet-harmon` (muted), `horn`, `flute`, `clarinet`, `bassoon` |
+| Tuned percussion | `marimba`, `vibraphone`, `glockenspiel`, `timpani` |
+| Kits | `drums` (kick, snare, ghost, rim, hat, hatOpen, hatPedal, tom, tomLow, ride, bell, crash), `orchestral-percussion` (bassDrum, cymbals, snare, gong), `hand-percussion` (cajonBass, cajonTone, cajonSlap, claps, clap, shaker, woodblock, claves, anvil, frameDrum, frameDrumMuted, handBell, conga, congaLow, congaHigh) |
+
+`src/lib/sample-library.json` lists every file, note and dynamic.
+
+The recordings come from the [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)
+and the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) (both
+CC0), the Salamander Grand Piano by Alexander Holm (CC BY 3.0), and
+[tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) by Nicholaus
+Brosowsky (CC BY 3.0) for the guitars and harmonium. Anything licensed CC BY needs a
+credit in the page footer.
+
+**Adding or changing one:** `scripts/samples.config.js` says which recordings each
+instrument uses, pinned to a commit of its source. `npm run samples -- <name>`
+(it needs [ffmpeg](https://ffmpeg.org/)) downloads them, trims the silence in front
+so notes land on the beat, checks each note's pitch against its file name, levels
+them, writes mono MP3s to `public/samples/<name>/` and updates the library. Run
+`npm run samples -- --list` first to see which files it would take and how big the
+result will be. Keep the total small: every song that uses an instrument downloads it.
 
 ## The player
 
@@ -186,7 +220,8 @@ The list lives in `src/tags.js`. A tag that isn't in it still works; it shows up
 - `src/songs/`: the music. Start here.
 - `src/lib/arranged-song.js`: shared instruments and score playback for songs 33–47. Individual song files hold their voicings, melodies, grooves and arrangements.
 - `src/lib/music.js`: helpers for songs (drum and note grids, sections, cleanup).
-- `src/lib/samples.js` and `public/samples/`: recorded instruments (see Recorded instruments).
+- `src/lib/samples.js`, `src/lib/sample-library.json` and `public/samples/`: recorded instruments,
+  built by `scripts/build-samples.mjs` from `scripts/samples.config.js` (see Recorded instruments).
 - `src/library.js`: finds the song files.
 - `src/tags.js`: the tags, in groups.
 - `src/main.js`: the player (song list, transport, sections, live reload).

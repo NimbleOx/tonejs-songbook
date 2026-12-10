@@ -1,0 +1,1282 @@
+{
+ "sources": {
+  "salamander": {
+   "name": "Salamander Grand Piano",
+   "by": "Alexander Holm",
+   "license": "CC BY 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+   "credit": true
+  },
+  "vsco": {
+   "name": "VSCO 2 Community Edition",
+   "by": "Versilian Studios",
+   "license": "CC0 1.0",
+   "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "credit": false
+  },
+  "vcsl": {
+   "name": "Versilian Community Sample Library",
+   "by": "Versilian Studios",
+   "license": "CC0 1.0",
+   "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "credit": false
+  },
+  "tonejsInstruments": {
+   "name": "tonejs-instruments",
+   "by": "Nicholaus Brosowsky",
+   "license": "CC BY 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+   "credit": true
+  }
+ },
+ "instruments": {
+  "piano": {
+   "title": "Grand piano (Yamaha C5)",
+   "source": "salamander",
+   "folder": "samples/piano/",
+   "kind": "pitched",
+   "gain": 0,
+   "layers": [
+    {
+     "notes": {
+      "A0": "A0.mp3",
+      "C1": "C1.mp3",
+      "D#1": "Ds1.mp3",
+      "F#1": "Fs1.mp3",
+      "A1": "A1.mp3",
+      "C2": "C2.mp3",
+      "D#2": "Ds2.mp3",
+      "F#2": "Fs2.mp3",
+      "A2": "A2.mp3",
+      "C3": "C3.mp3",
+      "D#3": "Ds3.mp3",
+      "F#3": "Fs3.mp3",
+      "A3": "A3.mp3",
+      "C4": "C4.mp3",
+      "D#4": "Ds4.mp3",
+      "F#4": "Fs4.mp3",
+      "A4": "A4.mp3",
+      "C5": "C5.mp3",
+      "D#5": "Ds5.mp3",
+      "F#5": "Fs5.mp3",
+      "A5": "A5.mp3",
+      "C6": "C6.mp3",
+      "D#6": "Ds6.mp3",
+      "F#6": "Fs6.mp3",
+      "A6": "A6.mp3",
+      "C7": "C7.mp3",
+      "D#7": "Ds7.mp3",
+      "F#7": "Fs7.mp3",
+      "A7": "A7.mp3",
+      "C8": "C8.mp3"
+     }
+    }
+   ]
+  },
+  "harmonium": {
+   "title": "Harmonium (a reed organ; also stands in for bandoneon)",
+   "source": "tonejsInstruments",
+   "folder": "samples/harmonium/",
+   "kind": "pitched",
+   "gain": 0,
+   "layers": [
+    {
+     "notes": {
+      "C2": "C2.mp3",
+      "C#2": "Cs2.mp3",
+      "D2": "D2.mp3",
+      "D#2": "Ds2.mp3",
+      "E2": "E2.mp3",
+      "F2": "F2.mp3",
+      "F#2": "Fs2.mp3",
+      "G2": "G2.mp3",
+      "G#2": "Gs2.mp3",
+      "A2": "A2.mp3",
+      "A#2": "As2.mp3",
+      "B2": "B2.mp3",
+      "C3": "C3.mp3",
+      "C#3": "Cs3.mp3",
+      "D3": "D3.mp3",
+      "D#3": "Ds3.mp3",
+      "E3": "E3.mp3",
+      "F3": "F3.mp3",
+      "F#3": "Fs3.mp3",
+      "G3": "G3.mp3",
+      "G#3": "Gs3.mp3",
+      "A3": "A3.mp3",
+      "A#3": "As3.mp3",
+      "B3": "B3.mp3",
+      "C4": "C4.mp3",
+      "C#4": "Cs4.mp3",
+      "D4": "D4.mp3",
+      "D#4": "Ds4.mp3",
+      "E4": "E4.mp3",
+      "F4": "F4.mp3",
+      "G4": "G4.mp3",
+      "G#4": "Gs4.mp3",
+      "A4": "A4.mp3",
+      "A#4": "As4.mp3",
+      "B4": "B4.mp3",
+      "C5": "C5.mp3",
+      "C#5": "Cs5.mp3",
+      "D5": "D5.mp3"
+     }
+    }
+   ]
+  },
+  "strings": {
+   "title": "String section: cellos low, violas in the middle, violins on top",
+   "source": "vsco",
+   "folder": "samples/strings/",
+   "kind": "pitched",
+   "gain": 7.5,
+   "layers": [
+    {
+     "name": "soft",
+     "notes": {
+      "C2": "C2-soft.mp3",
+      "E2": "E2-soft.mp3",
+      "G2": "G2-soft.mp3",
+      "B2": "B2-soft.mp3",
+      "D3": "D3-soft.mp3",
+      "E3": "E3-soft.mp3",
+      "G3": "G3-soft.mp3",
+      "A3": "A3-soft.mp3",
+      "B3": "B3-soft.mp3",
+      "D4": "D4-soft.mp3",
+      "F#4": "Fs4-soft.mp3",
+      "A4": "A4-soft.mp3",
+      "C5": "C5-soft.mp3",
+      "E5": "E5-soft.mp3",
+      "G5": "G5-soft.mp3",
+      "B5": "B5-soft.mp3",
+      "D6": "D6-soft.mp3"
+     }
+    },
+    {
+     "name": "loud",
+     "notes": {
+      "C2": "C2-loud.mp3",
+      "E2": "E2-loud.mp3",
+      "G2": "G2-loud.mp3",
+      "B2": "B2-loud.mp3",
+      "D3": "D3-loud.mp3",
+      "E3": "E3-loud.mp3",
+      "G3": "G3-loud.mp3",
+      "A3": "A3-loud.mp3",
+      "B3": "B3-loud.mp3",
+      "D4": "D4-loud.mp3",
+      "F#4": "Fs4-loud.mp3",
+      "A4": "A4-loud.mp3",
+      "C5": "C5-loud.mp3",
+      "E5": "E5-loud.mp3",
+      "G5": "G5-loud.mp3",
+      "B5": "B5-loud.mp3",
+      "D6": "D6-loud.mp3"
+     }
+    }
+   ]
+  },
+  "violin": {
+   "title": "Solo violin",
+   "source": "vsco",
+   "folder": "samples/violin/",
+   "kind": "pitched",
+   "gain": 6.7,
+   "layers": [
+    {
+     "name": "soft",
+     "notes": {
+      "G3": "G3-soft.mp3",
+      "A3": "A3-soft.mp3",
+      "C4": "C4-soft.mp3",
+      "E4": "E4-soft.mp3",
+      "G4": "G4-soft.mp3",
+      "A4": "A4-soft.mp3",
+      "C5": "C5-soft.mp3",
+      "E5": "E5-soft.mp3",
+      "G5": "G5-soft.mp3",
+      "A5": "A5-soft.mp3",
+      "C6": "C6-soft.mp3",
+      "E6": "E6-soft.mp3",
+      "G6": "G6-soft.mp3",
+      "A6": "A6-soft.mp3",
+      "C7": "C7-soft.mp3"
+     }
+    },
+    {
+     "name": "loud",
+     "notes": {
+      "G3": "G3-loud.mp3",
+      "A3": "A3-loud.mp3",
+      "C4": "C4-loud.mp3",
+      "E4": "E4-loud.mp3",
+      "G4": "G4-loud.mp3",
+      "A4": "A4-loud.mp3",
+      "C5": "C5-loud.mp3",
+      "E5": "E5-loud.mp3",
+      "G5": "G5-loud.mp3",
+      "A5": "A5-loud.mp3",
+      "C6": "C6-loud.mp3",
+      "E6": "E6-loud.mp3",
+      "G6": "G6-loud.mp3",
+      "A6": "A6-loud.mp3",
+      "C7": "C7-loud.mp3"
+     }
+    }
+   ]
+  },
+  "contrabass": {
+   "title": "Double bass, bowed",
+   "source": "vsco",
+   "folder": "samples/contrabass/",
+   "kind": "pitched",
+   "gain": 0,
+   "layers": [
+    {
+     "name": "soft",
+     "notes": {
+      "F#1": "Fs1-soft.mp3",
+      "G1": "G1-soft.mp3",
+      "A#1": "As1-soft.mp3",
+      "C2": "C2-soft.mp3",
+      "D2": "D2-soft.mp3",
+      "E2": "E2-soft.mp3",
+      "F#2": "Fs2-soft.mp3",
+      "G#2": "Gs2-soft.mp3",
+      "A2": "A2-soft.mp3",
+      "C#3": "Cs3-soft.mp3",
+      "E3": "E3-soft.mp3",
+      "G#3": "Gs3-soft.mp3",
+      "B3": "B3-soft.mp3"
+     }
+    },
+    {
+     "name": "loud",
+     "notes": {
+      "F#1": "Fs1-loud.mp3",
+      "G1": "G1-loud.mp3",
+      "A#1": "As1-loud.mp3",
+      "C2": "C2-loud.mp3",
+      "D2": "D2-loud.mp3",
+      "E2": "E2-loud.mp3",
+      "F#2": "Fs2-loud.mp3",
+      "G#2": "Gs2-loud.mp3",
+      "A2": "A2-loud.mp3",
+      "C#3": "Cs3-loud.mp3",
+      "E3": "E3-loud.mp3",
+      "G#3": "Gs3-loud.mp3",
+      "B3": "B3-loud.mp3"
+     }
+    }
+   ]
+  },
+  "contrabass-pizz": {
+   "title": "Double bass, plucked (jazz, bossa and tango bass)",
+   "source": "vsco",
+   "folder": "samples/contrabass-pizz/",
+   "kind": "pitched",
+   "release": 1,
+   "gain": 0,
+   "layers": [
+    {
+     "notes": {
+      "E1": "E1.mp3",
+      "F#1": "Fs1.mp3",
+      "G1": "G1.mp3",
+      "A#1": "As1.mp3",
+      "C2": "C2.mp3",
+      "D2": "D2.mp3",
+      "E2": "E2.mp3",
+      "F#2": "Fs2.mp3",
+      "G#2": "Gs2.mp3",
+      "A2": "A2.mp3",
+      "C#3": "Cs3.mp3",
+      "E3": "E3.mp3",
+      "G#3": "Gs3.mp3",
+      "B3": "B3.mp3"
+     }
+    }
+   ]
+  },
+  "harp": {
+   "title": "Concert harp",
+   "source": "vsco",
+   "folder": "samples/harp/",
+   "kind": "pitched",
+   "release": 1,
+   "gain": 2.1,
+   "layers": [
+    {
+     "notes": {
+      "E1": "E1.mp3",
+      "G1": "G1.mp3",
+      "B1": "B1.mp3",
+      "D2": "D2.mp3",
+      "F2": "F2.mp3",
+      "A2": "A2.mp3",
+      "C3": "C3.mp3",
+      "E3": "E3.mp3",
+      "G3": "G3.mp3",
+      "B3": "B3.mp3",
+      "D4": "D4.mp3",
+      "F4": "F4.mp3",
+      "A4": "A4.mp3",
+      "C5": "C5.mp3",
+      "E5": "E5.mp3",
+      "G5": "G5.mp3",
+      "B5": "B5.mp3",
+      "D6": "D6.mp3",
+      "F6": "F6.mp3",
+      "A6": "A6.mp3",
+      "B6": "B6.mp3",
+      "D7": "D7.mp3",
+      "F7": "F7.mp3"
+     }
+    }
+   ]
+  },
+  "guitar-nylon": {
+   "title": "Nylon-string guitar",
+   "source": "tonejsInstruments",
+   "folder": "samples/guitar-nylon/",
+   "kind": "pitched",
+   "release": 1,
+   "gain": 2.6,
+   "layers": [
+    {
+     "notes": {
+      "B1": "B1.mp3",
+      "D2": "D2.mp3",
+      "E2": "E2.mp3",
+      "F#2": "Fs2.mp3",
+      "G#2": "Gs2.mp3",
+      "A2": "A2.mp3",
+      "B2": "B2.mp3",
+      "C#3": "Cs3.mp3",
+      "D3": "D3.mp3",
+      "E3": "E3.mp3",
+      "F#3": "Fs3.mp3",
+      "G3": "G3.mp3",
+      "A3": "A3.mp3",
+      "B3": "B3.mp3",
+      "C#4": "Cs4.mp3",
+      "D#4": "Ds4.mp3",
+      "E4": "E4.mp3",
+      "F#4": "Fs4.mp3",
+      "G#4": "Gs4.mp3",
+      "A4": "A4.mp3",
+      "B4": "B4.mp3",
+      "C#5": "Cs5.mp3",
+      "E5": "E5.mp3",
+      "F#5": "Fs5.mp3",
+      "G5": "G5.mp3",
+      "G#5": "Gs5.mp3",
+      "A5": "A5.mp3",
+      "A#5": "As5.mp3"
+     }
+    }
+   ]
+  },
+  "guitar-acoustic": {
+   "title": "Steel-string acoustic guitar",
+   "source": "tonejsInstruments",
+   "folder": "samples/guitar-acoustic/",
+   "kind": "pitched",
+   "release": 1,
+   "gain": 0,
+   "layers": [
+    {
+     "notes": {
+      "D2": "D2.mp3",
+      "D#2": "Ds2.mp3",
+      "E2": "E2.mp3",
+      "F2": "F2.mp3",
+      "F#2": "Fs2.mp3",
+      "G2": "G2.mp3",
+      "G#2": "Gs2.mp3",
+      "A2": "A2.mp3",
+      "A#2": "As2.mp3",
+      "B2": "B2.mp3",
+      "C3": "C3.mp3",
+      "C#3": "Cs3.mp3",
+      "D3": "D3.mp3",
+      "D#3": "Ds3.mp3",
+      "E3": "E3.mp3",
+      "F3": "F3.mp3",
+      "F#3": "Fs3.mp3",
+      "G3": "G3.mp3",
+      "G#3": "Gs3.mp3",
+      "A3": "A3.mp3",
+      "A#3": "As3.mp3",
+      "B3": "B3.mp3",
+      "C4": "C4.mp3",
+      "C#4": "Cs4.mp3",
+      "D4": "D4.mp3",
+      "D#4": "Ds4.mp3",
+      "E4": "E4.mp3",
+      "F4": "F4.mp3",
+      "F#4": "Fs4.mp3",
+      "G4": "G4.mp3",
+      "G#4": "Gs4.mp3",
+      "A4": "A4.mp3",
+      "A#4": "As4.mp3",
+      "B4": "B4.mp3",
+      "C5": "C5.mp3",
+      "C#5": "Cs5.mp3",
+      "D5": "D5.mp3"
+     }
+    }
+   ]
+  },
+  "trumpet": {
+   "title": "Trumpet",
+   "source": "vsco",
+   "folder": "samples/trumpet/",
+   "kind": "pitched",
+   "gain": 0,
+   "layers": [
+    {
+     "name": "soft",
+     "notes": {
+      "F3": "F3-soft.mp3",
+      "A3": "A3-soft.mp3",
+      "C4": "C4-soft.mp3",
+      "D#4": "Ds4-soft.mp3",
+      "F4": "F4-soft.mp3",
+      "G4": "G4-soft.mp3",
+      "A#4": "As4-soft.mp3",
+      "D5": "D5-soft.mp3",
+      "F5": "F5-soft.mp3",
+      "A5": "A5-soft.mp3",
+      "C6": "C6-soft.mp3"
+     }
+    },
+    {
+     "name": "loud",
+     "notes": {
+      "F3": "F3-loud.mp3",
+      "A3": "A3-loud.mp3",
+      "C4": "C4-loud.mp3",
+      "D#4": "Ds4-loud.mp3",
+      "F4": "F4-loud.mp3",
+      "G4": "G4-loud.mp3",
+      "A#4": "As4-loud.mp3",
+      "D5": "D5-loud.mp3",
+      "F5": "F5-loud.mp3",
+      "A5": "A5-loud.mp3",
+      "C6": "C6-loud.mp3"
+     }
+    }
+   ]
+  },
+  "trumpet-harmon": {
+   "title": "Trumpet with a harmon mute",
+   "source": "vsco",
+   "folder": "samples/trumpet-harmon/",
+   "kind": "pitched",
+   "gain": 0,
+   "layers": [
+    {
+     "name": "soft",
+     "notes": {
+      "A#3": "As3-soft.mp3",
+      "C4": "C4-soft.mp3",
+      "D#4": "Ds4-soft.mp3",
+      "G#4": "Gs4-soft.mp3",
+      "A#4": "As4-soft.mp3",
+      "D5": "D5-soft.mp3",
+      "F5": "F5-soft.mp3",
+      "A5": "A5-soft.mp3"
+     }
+    },
+    {
+     "name": "loud",
+     "notes": {
+      "A#3": "As3-loud.mp3",
+      "C4": "C4-loud.mp3",
+      "D#4": "Ds4-loud.mp3",
+      "G#4": "Gs4-loud.mp3",
+      "A#4": "As4-loud.mp3",
+      "D5": "D5-loud.mp3",
+      "F5": "F5-loud.mp3",
+      "A5": "A5-loud.mp3"
+     }
+    }
+   ]
+  },
+  "horn": {
+   "title": "French horn",
+   "source": "vsco",
+   "folder": "samples/horn/",
+   "kind": "pitched",
+   "gain": 0,
+   "layers": [
+    {
+     "name": "soft",
+     "notes": {
+      "A1": "A1-soft.mp3",
+      "C2": "C2-soft.mp3",
+      "D#2": "Ds2-soft.mp3",
+      "G2": "G2-soft.mp3",
+      "A#2": "As2-soft.mp3",
+      "D3": "D3-soft.mp3",
+      "F3": "F3-soft.mp3",
+      "A3": "A3-soft.mp3",
+      "C4": "C4-soft.mp3",
+      "D5": "D5-soft.mp3",
+      "F5": "F5-soft.mp3"
+     }
+    },
+    {
+     "name": "loud",
+     "notes": {
+      "C2": "C2-loud.mp3",
+      "D#2": "Ds2-loud.mp3",
+      "G2": "G2-loud.mp3",
+      "A#2": "As2-loud.mp3",
+      "D3": "D3-loud.mp3",
+      "F3": "F3-loud.mp3",
+      "A3": "A3-loud.mp3",
+      "C4": "C4-loud.mp3"
+     }
+    }
+   ]
+  },
+  "flute": {
+   "title": "Flute",
+   "source": "vsco",
+   "folder": "samples/flute/",
+   "kind": "pitched",
+   "gain": 0,
+   "layers": [
+    {
+     "notes": {
+      "C4": "C4.mp3",
+      "E4": "E4.mp3",
+      "A4": "A4.mp3",
+      "C5": "C5.mp3",
+      "E5": "E5.mp3",
+      "A5": "A5.mp3",
+      "C6": "C6.mp3",
+      "E6": "E6.mp3",
+      "A6": "A6.mp3",
+      "C7": "C7.mp3"
+     }
+    }
+   ]
+  },
+  "clarinet": {
+   "title": "Clarinet",
+   "source": "vsco",
+   "folder": "samples/clarinet/",
+   "kind": "pitched",
+   "gain": 0,
+   "layers": [
+    {
+     "notes": {
+      "D3": "D3.mp3",
+      "F3": "F3.mp3",
+      "A#3": "As3.mp3",
+      "D4": "D4.mp3",
+      "F4": "F4.mp3",
+      "A#4": "As4.mp3",
+      "D5": "D5.mp3",
+      "F5": "F5.mp3",
+      "A#5": "As5.mp3",
+      "D6": "D6.mp3"
+     }
+    }
+   ]
+  },
+  "bassoon": {
+   "title": "Bassoon",
+   "source": "vsco",
+   "folder": "samples/bassoon/",
+   "kind": "pitched",
+   "gain": 0,
+   "layers": [
+    {
+     "notes": {
+      "A#1": "As1.mp3",
+      "C#2": "Cs2.mp3",
+      "F2": "F2.mp3",
+      "A2": "A2.mp3",
+      "A#2": "As2.mp3",
+      "C3": "C3.mp3",
+      "G3": "G3.mp3",
+      "C4": "C4.mp3",
+      "D#4": "Ds4.mp3",
+      "G#4": "Gs4.mp3",
+      "A4": "A4.mp3",
+      "C5": "C5.mp3"
+     }
+    }
+   ]
+  },
+  "marimba": {
+   "title": "Marimba",
+   "source": "vcsl",
+   "folder": "samples/marimba/",
+   "kind": "pitched",
+   "release": 1,
+   "gain": 0.3,
+   "layers": [
+    {
+     "name": "soft",
+     "notes": {
+      "F2": "F2-soft.mp3",
+      "C3": "C3-soft.mp3",
+      "G3": "G3-soft.mp3",
+      "B3": "B3-soft.mp3",
+      "F4": "F4-soft.mp3",
+      "C5": "C5-soft.mp3",
+      "G5": "G5-soft.mp3",
+      "B5": "B5-soft.mp3",
+      "F6": "F6-soft.mp3",
+      "C7": "C7-soft.mp3"
+     }
+    },
+    {
+     "name": "loud",
+     "notes": {
+      "F2": "F2-loud.mp3",
+      "C3": "C3-loud.mp3",
+      "G3": "G3-loud.mp3",
+      "B3": "B3-loud.mp3",
+      "F4": "F4-loud.mp3",
+      "C5": "C5-loud.mp3",
+      "G5": "G5-loud.mp3",
+      "B5": "B5-loud.mp3",
+      "F6": "F6-loud.mp3",
+      "C7": "C7-loud.mp3"
+     }
+    }
+   ]
+  },
+  "vibraphone": {
+   "title": "Vibraphone, soft mallets",
+   "source": "vcsl",
+   "folder": "samples/vibraphone/",
+   "kind": "pitched",
+   "release": 1,
+   "gain": 0,
+   "layers": [
+    {
+     "name": "soft",
+     "notes": {
+      "F3": "F3-soft.mp3",
+      "A3": "A3-soft.mp3",
+      "C4": "C4-soft.mp3",
+      "E4": "E4-soft.mp3",
+      "G4": "G4-soft.mp3",
+      "B4": "B4-soft.mp3",
+      "D5": "D5-soft.mp3",
+      "F5": "F5-soft.mp3",
+      "A5": "A5-soft.mp3",
+      "C6": "C6-soft.mp3",
+      "E6": "E6-soft.mp3"
+     }
+    },
+    {
+     "name": "loud",
+     "notes": {
+      "F3": "F3-loud.mp3",
+      "A3": "A3-loud.mp3",
+      "C4": "C4-loud.mp3",
+      "E4": "E4-loud.mp3",
+      "G4": "G4-loud.mp3",
+      "B4": "B4-loud.mp3",
+      "D5": "D5-loud.mp3",
+      "F5": "F5-loud.mp3",
+      "A5": "A5-loud.mp3",
+      "C6": "C6-loud.mp3",
+      "E6": "E6-loud.mp3"
+     }
+    }
+   ]
+  },
+  "glockenspiel": {
+   "title": "Glockenspiel",
+   "source": "vcsl",
+   "folder": "samples/glockenspiel/",
+   "kind": "pitched",
+   "release": 1,
+   "gain": 5.6,
+   "layers": [
+    {
+     "name": "soft",
+     "notes": {
+      "G5": "G5-soft.mp3",
+      "C6": "C6-soft.mp3",
+      "G6": "G6-soft.mp3",
+      "C7": "C7-soft.mp3",
+      "G7": "G7-soft.mp3",
+      "C8": "C8-soft.mp3"
+     }
+    },
+    {
+     "name": "loud",
+     "notes": {
+      "G5": "G5-loud.mp3",
+      "C6": "C6-loud.mp3",
+      "G6": "G6-loud.mp3",
+      "C7": "C7-loud.mp3",
+      "G7": "G7-loud.mp3",
+      "C8": "C8-loud.mp3"
+     }
+    }
+   ]
+  },
+  "timpani": {
+   "title": "Timpani",
+   "source": "vsco",
+   "folder": "samples/timpani/",
+   "kind": "pitched",
+   "release": 1,
+   "gain": 1.2,
+   "layers": [
+    {
+     "name": "soft",
+     "notes": {
+      "F2": "F2-soft.mp3",
+      "B2": "B2-soft.mp3",
+      "C#3": "Cs3-soft.mp3",
+      "E3": "E3-soft.mp3",
+      "G3": "G3-soft.mp3"
+     }
+    },
+    {
+     "name": "loud",
+     "notes": {
+      "F2": "F2-loud.mp3",
+      "B2": "B2-loud.mp3",
+      "C#3": "Cs3-loud.mp3",
+      "E3": "E3-loud.mp3",
+      "G3": "G3-loud.mp3"
+     }
+    }
+   ]
+  },
+  "drums": {
+   "title": "Drum kit: bass drum, snare, hi-hat, toms and a cymbal played as ride and crash",
+   "source": "vcsl",
+   "folder": "samples/drums/",
+   "kind": "kit",
+   "choke": {
+    "hat": [
+     "hatOpen"
+    ],
+    "hatPedal": [
+     "hatOpen"
+    ]
+   },
+   "hits": {
+    "kick": {
+     "gain": 0,
+     "layers": [
+      [
+       "kick-1.mp3",
+       "kick-2.mp3"
+      ],
+      [
+       "kick-3.mp3",
+       "kick-4.mp3"
+      ],
+      [
+       "kick-5.mp3",
+       "kick-6.mp3"
+      ],
+      [
+       "kick-7.mp3",
+       "kick-8.mp3"
+      ]
+     ]
+    },
+    "snare": {
+     "gain": 0,
+     "layers": [
+      [
+       "snare-1.mp3",
+       "snare-2.mp3"
+      ],
+      [
+       "snare-3.mp3",
+       "snare-4.mp3"
+      ],
+      [
+       "snare-5.mp3",
+       "snare-6.mp3"
+      ],
+      [
+       "snare-7.mp3",
+       "snare-8.mp3"
+      ],
+      [
+       "snare-9.mp3",
+       "snare-10.mp3"
+      ]
+     ]
+    },
+    "ghost": {
+     "gain": 3.1,
+     "layers": [
+      [
+       "ghost-1.mp3",
+       "ghost-2.mp3"
+      ]
+     ]
+    },
+    "rim": {
+     "gain": 1.1,
+     "layers": [
+      [
+       "rim-1.mp3",
+       "rim-2.mp3"
+      ]
+     ]
+    },
+    "hat": {
+     "gain": 0,
+     "layers": [
+      [
+       "hat-1.mp3",
+       "hat-2.mp3"
+      ],
+      [
+       "hat-3.mp3",
+       "hat-4.mp3"
+      ],
+      [
+       "hat-5.mp3",
+       "hat-6.mp3"
+      ],
+      [
+       "hat-7.mp3",
+       "hat-8.mp3"
+      ]
+     ]
+    },
+    "hatOpen": {
+     "gain": 0,
+     "layers": [
+      [
+       "hatOpen-1.mp3",
+       "hatOpen-2.mp3"
+      ]
+     ]
+    },
+    "hatPedal": {
+     "gain": 0,
+     "layers": [
+      [
+       "hatPedal-1.mp3",
+       "hatPedal-2.mp3"
+      ]
+     ]
+    },
+    "tom": {
+     "gain": 0,
+     "layers": [
+      [
+       "tom-1.mp3",
+       "tom-2.mp3"
+      ],
+      [
+       "tom-3.mp3",
+       "tom-4.mp3"
+      ],
+      [
+       "tom-5.mp3",
+       "tom-6.mp3"
+      ]
+     ]
+    },
+    "tomLow": {
+     "gain": 0,
+     "layers": [
+      [
+       "tomLow-1.mp3",
+       "tomLow-2.mp3"
+      ],
+      [
+       "tomLow-3.mp3",
+       "tomLow-4.mp3"
+      ],
+      [
+       "tomLow-5.mp3",
+       "tomLow-6.mp3"
+      ]
+     ]
+    },
+    "ride": {
+     "gain": 2.4,
+     "layers": [
+      [
+       "ride-1.mp3"
+      ],
+      [
+       "ride-2.mp3"
+      ],
+      [
+       "ride-3.mp3"
+      ]
+     ]
+    },
+    "bell": {
+     "gain": 0,
+     "layers": [
+      [
+       "bell-1.mp3"
+      ],
+      [
+       "bell-2.mp3"
+      ],
+      [
+       "bell-3.mp3"
+      ]
+     ]
+    },
+    "crash": {
+     "gain": 0,
+     "layers": [
+      [
+       "crash-1.mp3"
+      ],
+      [
+       "crash-2.mp3"
+      ],
+      [
+       "crash-3.mp3"
+      ],
+      [
+       "crash-4.mp3"
+      ]
+     ]
+    }
+   }
+  },
+  "orchestral-percussion": {
+   "title": "Orchestral percussion: bass drum, clash cymbals, snare and gong",
+   "source": "vcsl",
+   "folder": "samples/orchestral-percussion/",
+   "kind": "kit",
+   "hits": {
+    "bassDrum": {
+     "gain": 0,
+     "layers": [
+      [
+       "bassDrum-1.mp3"
+      ],
+      [
+       "bassDrum-2.mp3"
+      ],
+      [
+       "bassDrum-3.mp3"
+      ],
+      [
+       "bassDrum-4.mp3"
+      ],
+      [
+       "bassDrum-5.mp3"
+      ]
+     ]
+    },
+    "cymbals": {
+     "gain": 0,
+     "layers": [
+      [
+       "cymbals-1.mp3"
+      ],
+      [
+       "cymbals-2.mp3"
+      ],
+      [
+       "cymbals-3.mp3"
+      ],
+      [
+       "cymbals-4.mp3"
+      ]
+     ]
+    },
+    "snare": {
+     "gain": 0,
+     "layers": [
+      [
+       "snare-1.mp3",
+       "snare-2.mp3"
+      ],
+      [
+       "snare-3.mp3",
+       "snare-4.mp3"
+      ],
+      [
+       "snare-5.mp3",
+       "snare-6.mp3"
+      ],
+      [
+       "snare-7.mp3",
+       "snare-8.mp3"
+      ]
+     ]
+    },
+    "gong": {
+     "gain": 0,
+     "layers": [
+      [
+       "gong-1.mp3"
+      ],
+      [
+       "gong-2.mp3"
+      ],
+      [
+       "gong-3.mp3"
+      ],
+      [
+       "gong-4.mp3"
+      ]
+     ]
+    }
+   }
+  },
+  "hand-percussion": {
+   "title": "Hand percussion: cajón, claps, shaker, woodblock, claves, anvil and more",
+   "source": "vcsl",
+   "folder": "samples/hand-percussion/",
+   "kind": "kit",
+   "hits": {
+    "cajonBass": {
+     "gain": 0,
+     "layers": [
+      [
+       "cajonBass-1.mp3",
+       "cajonBass-2.mp3"
+      ],
+      [
+       "cajonBass-3.mp3",
+       "cajonBass-4.mp3"
+      ],
+      [
+       "cajonBass-5.mp3",
+       "cajonBass-6.mp3"
+      ]
+     ]
+    },
+    "cajonTone": {
+     "gain": 0,
+     "layers": [
+      [
+       "cajonTone-1.mp3",
+       "cajonTone-2.mp3"
+      ],
+      [
+       "cajonTone-3.mp3",
+       "cajonTone-4.mp3"
+      ],
+      [
+       "cajonTone-5.mp3",
+       "cajonTone-6.mp3"
+      ]
+     ]
+    },
+    "cajonSlap": {
+     "gain": 0,
+     "layers": [
+      [
+       "cajonSlap-1.mp3",
+       "cajonSlap-2.mp3"
+      ],
+      [
+       "cajonSlap-3.mp3",
+       "cajonSlap-4.mp3"
+      ],
+      [
+       "cajonSlap-5.mp3",
+       "cajonSlap-6.mp3"
+      ]
+     ]
+    },
+    "claps": {
+     "gain": 1.6,
+     "layers": [
+      [
+       "claps-1.mp3",
+       "claps-2.mp3",
+       "claps-3.mp3",
+       "claps-4.mp3",
+       "claps-5.mp3",
+       "claps-6.mp3"
+      ]
+     ]
+    },
+    "clap": {
+     "gain": 7,
+     "layers": [
+      [
+       "clap-1.mp3"
+      ],
+      [
+       "clap-2.mp3"
+      ],
+      [
+       "clap-3.mp3"
+      ],
+      [
+       "clap-4.mp3"
+      ]
+     ]
+    },
+    "shaker": {
+     "gain": 0.2,
+     "layers": [
+      [
+       "shaker-1.mp3",
+       "shaker-2.mp3",
+       "shaker-3.mp3",
+       "shaker-4.mp3"
+      ]
+     ]
+    },
+    "woodblock": {
+     "gain": 0.9,
+     "layers": [
+      [
+       "woodblock-1.mp3",
+       "woodblock-2.mp3",
+       "woodblock-3.mp3"
+      ],
+      [
+       "woodblock-4.mp3"
+      ],
+      [
+       "woodblock-5.mp3",
+       "woodblock-6.mp3"
+      ],
+      [
+       "woodblock-7.mp3"
+      ]
+     ]
+    },
+    "claves": {
+     "gain": 4.3,
+     "layers": [
+      [
+       "claves-1.mp3"
+      ],
+      [
+       "claves-2.mp3"
+      ],
+      [
+       "claves-3.mp3"
+      ]
+     ]
+    },
+    "anvil": {
+     "gain": 0,
+     "layers": [
+      [
+       "anvil-1.mp3"
+      ],
+      [
+       "anvil-2.mp3"
+      ],
+      [
+       "anvil-3.mp3"
+      ]
+     ]
+    },
+    "frameDrum": {
+     "gain": 0,
+     "layers": [
+      [
+       "frameDrum-1.mp3",
+       "frameDrum-2.mp3"
+      ],
+      [
+       "frameDrum-3.mp3",
+       "frameDrum-4.mp3"
+      ]
+     ]
+    },
+    "frameDrumMuted": {
+     "gain": 0,
+     "layers": [
+      [
+       "frameDrumMuted-1.mp3",
+       "frameDrumMuted-2.mp3"
+      ],
+      [
+       "frameDrumMuted-3.mp3",
+       "frameDrumMuted-4.mp3"
+      ]
+     ]
+    },
+    "handBell": {
+     "gain": 0,
+     "layers": [
+      [
+       "handBell-1.mp3",
+       "handBell-2.mp3",
+       "handBell-3.mp3"
+      ]
+     ]
+    },
+    "conga": {
+     "gain": 0,
+     "layers": [
+      [
+       "conga-1.mp3",
+       "conga-2.mp3"
+      ],
+      [
+       "conga-3.mp3",
+       "conga-4.mp3"
+      ],
+      [
+       "conga-5.mp3",
+       "conga-6.mp3"
+      ]
+     ]
+    },
+    "congaLow": {
+     "gain": 0,
+     "layers": [
+      [
+       "congaLow-1.mp3",
+       "congaLow-2.mp3"
+      ],
+      [
+       "congaLow-3.mp3",
+       "congaLow-4.mp3"
+      ],
+      [
+       "congaLow-5.mp3",
+       "congaLow-6.mp3"
+      ],
+      [
+       "congaLow-7.mp3",
+       "congaLow-8.mp3"
+      ]
+     ]
+    },
+    "congaHigh": {
+     "gain": 0,
+     "layers": [
+      [
+       "congaHigh-1.mp3",
+       "congaHigh-2.mp3"
+      ],
+      [
+       "congaHigh-3.mp3",
+       "congaHigh-4.mp3"
+      ],
+      [
+       "congaHigh-5.mp3",
+       "congaHigh-6.mp3"
+      ]
+     ]
+    }
+   }
+  }
+ }
+}

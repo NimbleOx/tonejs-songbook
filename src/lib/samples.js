@@ -1,51 +1,240 @@
-// Recorded instruments, played with Tone.Sampler. The audio lives in public/samples/.
+// Recorded instruments. The audio lives in public/samples/, built by `npm run samples`
+// (scripts/build-samples.mjs), which also writes the list of what's there to
+// sample-library.json.
 //
 // A song that uses one exports load() (see the README), and the player waits for it
 // before building the song. Each instrument loads once; every later copy of a song
 // (a section jump or a save rebuilds it) reuses the same audio, so it's ready at once.
+//
+//   sampler("strings", { volume: -6 })  plays notes, like a PolySynth
+//   kit("drums").play("snare", time, .8) plays hits from a kit
+//
+// Every recording was levelled when it was built, so volume 0 is about as loud on
+// one instrument as on another. A note's velocity sets how loud it is and, where
+// an instrument was recorded at more than one dynamic, which recording plays: a soft
+// note sounds soft, not just quiet.
 import * as Tone from "tone";
+import library from "./sample-library.json";
 
-const notesEveryMinorThird = (from, to) => {
-  const notes = [];
-  for (let midi = Tone.Frequency(from).toMidi(); midi <= Tone.Frequency(to).toMidi(); midi += 3) {
-    notes.push(Tone.Frequency(midi, "midi").toNote());
-  }
-  return notes;
-};
+export const INSTRUMENTS = library.instruments;
+export const SOURCES = library.sources;
 
-const LIBRARY = {
-  // Salamander Grand Piano (a Yamaha C5) by Alexander Holm, CC BY 3.0: see
-  // public/samples/piano/README.md. One note every minor third, so the sampler
-  // never repitches a recording by more than a semitone and a half.
-  piano: { folder: "samples/piano/", notes: notesEveryMinorThird("A0", "C8") },
-};
-
-const fileOf = (note) => `${note.replace("#", "s")}.mp3`; // D#4 → Ds4.mp3
 const loading = new Map(); // instrument → promise of its buffers
-const loaded = new Map(); // instrument → { note: AudioBuffer }
+const loaded = new Map(); // instrument → { file: AudioBuffer }
+
+const filesOf = (entry) =>
+  entry.kind === "kit"
+    ? Object.values(entry.hits).flatMap((hit) => hit.layers.flat())
+    : entry.layers.flatMap((layer) => Object.values(layer.notes));
+
+const entryOf = (name) => {
+  const entry = INSTRUMENTS[name];
+  if (!entry) throw new Error(`No sampled instrument called "${name}"`);
+  return entry;
+};
 
 /** Starts loading an instrument (once) and resolves when it can play. */
 export function loadSamples(name) {
-  if (!LIBRARY[name]) throw new Error(`No sampled instrument called "${name}"`);
+  const entry = entryOf(name);
   if (!loading.has(name)) {
-    const { folder, notes } = LIBRARY[name];
-    const base = import.meta.env.BASE_URL + folder;
-    const promise = Promise.all(notes.map((note) => Tone.ToneAudioBuffer.fromUrl(base + fileOf(note)))).then(
-      (buffers) => {
-        // Keep the raw AudioBuffers: a Sampler disposes the ToneAudioBuffers it's
-        // given, which would empty them for the next copy of the song.
-        loaded.set(name, Object.fromEntries(notes.map((note, i) => [note, buffers[i].get()])));
-      },
-    );
+    const base = import.meta.env.BASE_URL + entry.folder;
+    const files = filesOf(entry);
+    const promise = Promise.all(files.map((file) => Tone.ToneAudioBuffer.fromUrl(base + file))).then((buffers) => {
+      // Keep the raw AudioBuffers: a Sampler disposes the ToneAudioBuffers it's
+      // given, which would empty them for the next copy of the song.
+      loaded.set(name, Object.fromEntries(files.map((file, i) => [file, buffers[i].get()])));
+    });
     promise.catch(() => loading.delete(name)); // so pressing Play again retries
     loading.set(name, promise);
   }
   return loading.get(name);
 }
 
-/** A Tone.Sampler for an instrument that has finished loading. */
+function buffersOf(name) {
+  const buffers = loaded.get(name);
+  if (!buffers) throw new Error(`The ${name} samples haven't loaded: export load() from the song (see the README).`);
+  return buffers;
+}
+
+/** Which of `count` recordings (soft to loud) a velocity plays: the loudest needs about .6 of 2, .8 of 4. */
+const layerFor = (velocity, count) => Math.min(count - 1, Math.floor(Math.max(0, velocity) ** 1.3 * count));
+
+/**
+ * A recorded instrument that plays notes. It takes the same calls as a PolySynth
+ * (triggerAttackRelease, triggerAttack, triggerRelease, releaseAll, volume), and
+ * notes can bend: pass { bend: [[seconds, cents], ...] } after the velocity, and
+ * the pitch moves through those points, measured from the note's start. A scoop
+ * up into a note is [[0, -90], [0.09, 0]]; a fall off the end of a 1-second note
+ * is [[0.6, 0], [1.1, -450]].
+ * Options: volume, release (seconds to fade once let go), attack, curve.
+ */
 export function sampler(name, options = {}) {
-  const urls = loaded.get(name);
-  if (!urls) throw new Error(`The ${name} samples haven't loaded: export load() from the song (see the README).`);
-  return new Tone.Sampler({ urls, ...options });
+  const entry = entryOf(name);
+  if (entry.kind !== "pitched") throw new Error(`${name} is a kit: use kit("${name}")`);
+  const buffers = buffersOf(name);
+  const layers = entry.layers.map(
+    (layer) => new Map(Object.entries(layer.notes).map(([note, file]) => [Tone.Frequency(note).toMidi(), buffers[file]])),
+  );
+  const given = Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined));
+  return new Sampled(layers, { release: entry.release ?? 0.3, ...given, volume: (given.volume ?? 0) + entry.gain });
+}
+
+/**
+ * Plays each note from the nearest recording, sped up or slowed down to pitch,
+ * as Tone.Sampler does (it prefers a recording above the note: slowing one down
+ * sounds more natural than speeding one up). With several dynamics, the velocity
+ * picks which recordings.
+ */
+class Sampled extends Tone.ToneAudioNode {
+  name = "Sampled";
+  input = undefined;
+
+  constructor(layers, { volume = 0, attack = 0, release = 0.3, curve = "exponential" }) {
+    super();
+    this.output = new Tone.Volume({ context: this.context, volume });
+    this.volume = this.output.volume;
+    this.layers = layers;
+    this.settings = { attack, release, curve };
+    this.sounding = new Map(); // midi → [sources]
+  }
+
+  /** Starts one note and returns its source. */
+  start(note, time, velocity, bend) {
+    const hz = Tone.Frequency(note).toFrequency();
+    const exact = 69 + 12 * Math.log2(hz / 440);
+    const midi = Math.round(exact);
+    const layer = this.layers[layerFor(velocity, this.layers.length)];
+    let from = null;
+    for (let step = 0; step <= 96 && from === null; step++) {
+      if (layer.has(midi + step)) from = midi + step;
+      else if (layer.has(midi - step)) from = midi - step;
+    }
+    if (from === null) return null;
+    const rate = 2 ** ((exact - from) / 12);
+    const source = new Tone.ToneBufferSource({
+      context: this.context,
+      url: layer.get(from),
+      playbackRate: rate,
+      fadeIn: this.settings.attack,
+      fadeOut: this.settings.release,
+      curve: this.settings.curve,
+    }).connect(this.output);
+    if (bend?.length) {
+      const param = source.playbackRate;
+      bend.forEach(([at, cents], i) => {
+        const value = rate * 2 ** (cents / 1200);
+        if (i === 0) param.setValueAtTime(value, time + at);
+        else param.exponentialRampToValueAtTime(value, time + at);
+      });
+    }
+    source.start(time, 0, undefined, velocity);
+    const list = this.sounding.get(midi) ?? [];
+    list.push(source);
+    this.sounding.set(midi, list);
+    source.onended = () => {
+      const i = list.indexOf(source);
+      if (i >= 0) list.splice(i, 1);
+    };
+    return source;
+  }
+
+  triggerAttack(notes, time, velocity = 1, { bend } = {}) {
+    const at = this.toSeconds(time);
+    for (const note of [notes].flat()) this.start(note, at, velocity, bend);
+    return this;
+  }
+
+  /** Each note stops on its own after its duration, even if the same note sounds again meanwhile. */
+  triggerAttackRelease(notes, duration, time, velocity = 1, { bend } = {}) {
+    const at = this.toSeconds(time);
+    [notes].flat().forEach((note, i) => {
+      const length = Array.isArray(duration) ? duration[Math.min(i, duration.length - 1)] : duration;
+      this.start(note, at, velocity, bend)?.stop(at + this.toSeconds(length));
+    });
+    return this;
+  }
+
+  triggerRelease(notes, time) {
+    const at = this.toSeconds(time);
+    for (const note of [notes].flat()) {
+      const midi = Math.round(69 + 12 * Math.log2(Tone.Frequency(note).toFrequency() / 440));
+      for (const source of this.sounding.get(midi) ?? []) source.stop(at);
+    }
+    return this;
+  }
+
+  releaseAll(time) {
+    const at = this.toSeconds(time);
+    for (const list of this.sounding.values()) for (const source of list) source.stop(at);
+    return this;
+  }
+
+  dispose() {
+    super.dispose();
+    for (const list of this.sounding.values()) for (const source of list) source.dispose();
+    this.sounding.clear();
+    return this;
+  }
+}
+
+/**
+ * A recorded kit: play(hit, time, velocity, { rate }) plays one hit. Velocity sets
+ * how loud and picks a recording of that dynamic, taking turns between recordings
+ * of the same one so a repeated hit doesn't sound like a machine. `rate` retunes
+ * a hit (2 is an octave up). Options: volume, and levels ({ hit: dB }) to set the
+ * hits against each other.
+ */
+export function kit(name, options = {}) {
+  const entry = entryOf(name);
+  if (entry.kind !== "kit") throw new Error(`${name} isn't a kit: use sampler("${name}")`);
+  return new Kit(entry, buffersOf(name), options);
+}
+
+class Kit extends Tone.ToneAudioNode {
+  name = "Kit";
+  input = undefined;
+
+  constructor(entry, buffers, { volume = 0, levels = {} } = {}) {
+    super();
+    this.output = new Tone.Volume({ context: this.context, volume });
+    this.volume = this.output.volume;
+    for (const hit of Object.keys(levels)) if (!entry.hits[hit]) throw new Error(`No "${hit}" in this kit`);
+    this.hits = Object.fromEntries(
+      Object.entries(entry.hits).map(([hit, { gain, layers }]) => [
+        hit,
+        { gain: Tone.dbToGain(gain + (levels[hit] ?? 0)), layers: layers.map((files) => files.map((file) => buffers[file])), turn: 0 },
+      ]),
+    );
+    this.choke = entry.choke ?? {};
+    this.playing = new Map(); // hit → [{ source, start }]
+  }
+
+  play(hit, time, velocity = 1, { rate = 1 } = {}) {
+    const sound = this.hits[hit];
+    if (!sound) throw new Error(`No "${hit}" in this kit: it has ${Object.keys(this.hits).join(", ")}`);
+    const start = this.toSeconds(time);
+    for (const choked of this.choke[hit] ?? []) {
+      for (const { source, start: began } of this.playing.get(choked) ?? []) if (began <= start) source.stop(start);
+    }
+    const takes = sound.layers[layerFor(velocity, sound.layers.length)];
+    const buffer = takes[sound.turn++ % takes.length];
+    const source = new Tone.ToneBufferSource({ context: this.context, url: buffer, playbackRate: rate, fadeOut: 0.03 });
+    source.connect(this.output).start(start, 0, undefined, velocity * sound.gain);
+    const list = this.playing.get(hit) ?? [];
+    const playing = { source, start };
+    list.push(playing);
+    this.playing.set(hit, list);
+    source.onended = () => {
+      const i = list.indexOf(playing);
+      if (i >= 0) list.splice(i, 1);
+    };
+    return this;
+  }
+
+  dispose() {
+    super.dispose();
+    for (const list of this.playing.values()) for (const { source } of list) source.dispose();
+    this.playing.clear();
+    return this;
+  }
 }
