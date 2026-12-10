@@ -489,7 +489,7 @@ export function createSong() {
     subSynth.triggerAttackRelease(hz(subMidi(midi)), duration, time, velocity);
   }
   function bassline(time, step, section, name, velocity = 1) {
-    const b = noteAt(BASS[name][chordSpan(section).since % BASS[name].length], step);
+    const b = noteAt(BASS[name][section.bar % BASS[name].length], step);
     // the octave is a flick, not a landing: it plays much lighter
     if (b) bassNote(bassMidi(chordAt(section), b.symbol), time, b.length, velocity * (b.symbol === "8" ? 0.55 : 1));
   }
@@ -579,7 +579,7 @@ export function createSong() {
   // A broken chord in 8ths, two bars long
   function harpFigure(time, bar, step, section, level = 0.6) {
     if (step % 2) return;
-    const i = HARP_FIGURE[(chordSpan(section).since % 2) * 8 + step / 2];
+    const i = HARP_FIGURE[(section.bar % 2) * 8 + step / 2];
     pluckHarp(chordAt(section).harp[i], time, bar, step, 6, level * (step % 8 === 0 ? 1 : 0.8));
   }
   // An upward run through the second half of every fourth bar
@@ -597,7 +597,7 @@ export function createSong() {
   // note of the first arp with it.
   function arps(time, bar, step, section, form, { double = false, level = 1 } = {}) {
     const chord = chordAt(section);
-    const index = form === "fragment" ? step : (chordSpan(section).since % 2) * 16 + step;
+    const index = form === "fragment" ? step : (section.bar % 2) * 16 + step;
     const phrase = form !== "fragment" && Math.floor(section.bar / 2) % 2 === 1 ? "answer" : "hook";
     const a = lineAt(ARP_A[phrase], index);
     if (a) {

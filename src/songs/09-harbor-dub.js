@@ -428,9 +428,20 @@ function arrange(section, bar) {
       p.hats = b < 4 ? HATS.lilt : null;
       p.chop = b < 6 ? CHOP.plain : b === 6 ? CHOP.last : null;
       p.bubble = b < 4 ? BUBBLE.full : null;
+      if (b >= 6) p.chord = "Bm"; // the last hit lands home, with the bass
       break;
   }
   return p;
+}
+
+// Whether the bass note starting on this step (16 and up: in the next bar)
+// slides in. The note before it then has to ring right up to it, because
+// portamento only glides from a note that is still sounding.
+function slidesIn(bar, step) {
+  const next = bar + Math.floor(step / 16);
+  if (next >= info.length) return false;
+  const bass = arrange(sectionAt(info, next), next).bass;
+  return Boolean(bass && lineAt(bass, step % 16)?.note.endsWith("~"));
 }
 
 // The recordings the song plays; the player loads them before it starts.
@@ -605,14 +616,14 @@ export function createSong() {
     }
   }
 
-  function bassNote(note, length, time) {
+  // `held`: the next note slides in from this one, so it rings right up to it
+  function bassNote(note, length, time, held = false) {
     const slide = note.endsWith("~");
     const name = note.replace("~", "");
-    // Portamento only glides when the previous note is still sounding
     const glide = slide ? steps(1.5) : 0;
     bassSub.portamento = glide;
     bassTone.portamento = glide;
-    const duration = steps(length) * (slide ? 1 : 0.92);
+    const duration = steps(length) * (slide || held ? 1 : 0.92);
     bassSub.triggerAttackRelease(name, duration, time);
     bassTone.triggerAttackRelease(name, duration, time);
   }
@@ -687,7 +698,7 @@ export function createSong() {
 
     // Bass
     const b = p.bass && lineAt(p.bass, step);
-    if (b) bassNote(b.note, b.length, time);
+    if (b) bassNote(b.note, b.length, time, slidesIn(bar, step + b.length));
 
     // Guitar chops and organ bubble
     const c = grid(p.chop, step);

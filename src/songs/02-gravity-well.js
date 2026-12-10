@@ -670,10 +670,6 @@ export function createSong() {
       siren.frequency.exponentialRampToValueAtTime(transpose("G3", 24), time + steps(sirenBars * 16 - 4));
     }
 
-    // Kick on every beat, getting stronger, then out for the last two bars.
-    if (section.bar < section.bars - 2 && step % 4 === 0) kick(time, 0.6 + progress * 0.4);
-    if (section.bar < 4 && step % 2 === 0) hat(time, 0.5);
-
     // Snare roll that speeds up every two bars.
     const roll = section.big ? [4, 2, 2, 1] : [8, 4, 2, 1]; // a hit every n 16ths
     const every = roll[Math.floor(section.bar / 2)];
@@ -685,13 +681,19 @@ export function createSong() {
       const doubled = section.bar >= section.bars - (section.big ? 2 : 1);
       if (doubled) snare(time + steps(0.5), velocity, pitch);
     }
+
+    // Kick on every beat, getting stronger, then out for the last two bars.
+    // It comes after the snare, so its deeper duck wins.
+    if (section.bar < section.bars - 2 && step % 4 === 0) kick(time, 0.6 + progress * 0.4);
+    if (section.bar < 4 && step % 2 === 0) hat(time, 0.5);
   }
 
   function drop({ time, bar, step, section }) {
     const name = section.grooves[Math.floor(section.bar / 8) % section.grooves.length];
     const groove = GROOVES[name];
     const phraseBar = section.bar % 8;
-    const root = groove.roots[section.bar % 4];
+    // With the lead on top, the bass follows the chords the arp and melody play
+    const root = section.lead ? chordAt(bar).root : groove.roots[section.bar % 4];
 
     // How this drop ends: a fill into another drop or the outro,
     // or a tape stop into a quiet section.
@@ -707,8 +709,8 @@ export function createSong() {
 
     // Drums
     if (filling) {
-      if (step === 8) kick(time);
       if (step % 2 === 0 || step >= 12) snare(time, 0.4 + (step - 8) * 0.07);
+      if (step === 8) kick(time); // after the snare, so its deeper duck wins
     } else if (!(ending === "tapestop" && step >= 12)) {
       drums(time, step, groove, section.bar);
     }
@@ -728,7 +730,8 @@ export function createSong() {
     // Bass
     const b = noteAt(groove.bass[phraseBar], step);
     if (b && !filling) {
-      const length = ending === "fill" ? Math.min(b.length, 8 - step) : b.length;
+      // Into a fill, the bass lets go just before the fill's kick, so the two don't pile up
+      const length = ending === "fill" ? Math.min(b.length, 7.5 - step) : b.length;
       bassNote(b.symbol, root, time, steps(length), groove.open);
     }
     const g = filling ? { symbol: "x" } : noteAt(groove.growl[phraseBar], step);

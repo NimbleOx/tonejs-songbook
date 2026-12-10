@@ -660,7 +660,7 @@ export function createSong() {
       crash(time, sb === 0 ? 0.75 : 0.45);
       if (sb === 0) timbale("h", time, 0.8);
     }
-    beat(time, bar, step, { kick: cut ? 0 : 1, clap: !cut && !(last && step >= 12) });
+    beat(time, bar, step, { kick: cut ? 0 : 1, clap: !cut && !(last && step >= 12), hats: !cut });
     percussion(time, bar, step, { conga: part.congas, wood: part.block ? 1 : 0, ride: part.bell ? 1 : 0 });
     if (last) turnaround(time, bar, step, section.index % 2 ? "b" : "a");
     else if (sb === 7) fill(time, bar, step, "a", 0.7); // a smaller fill halfway

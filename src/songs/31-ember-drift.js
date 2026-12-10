@@ -964,8 +964,6 @@ export function createSong() {
     if (every16 === 0) {
       drums(time, step, GROOVES.verse, sb, 0.9);
     } else {
-      if (sb < 6 && step % 4 === 0) kick(time, 0.6 + 0.3 * progress);
-      if (sb < 4 && step % 2 === 0) hat(time, 0.45);
       if (step % every16 === 0) {
         const velocity = 0.22 + 0.38 * progress;
         const pitch = transpose("E3", Math.round(progress * 12));
@@ -973,6 +971,10 @@ export function createSong() {
         const doubled = sb >= (section.big ? 6 : 7);
         if (doubled) snare(time + steps(0.5), velocity * 0.75, pitch);
       }
+      // after the snare, so the kick's deeper duck wins (the doubled 32nds
+      // only start once the kick has dropped out)
+      if (sb < 6 && step % 4 === 0) kick(time, 0.6 + 0.3 * progress);
+      if (sb < 4 && step % 2 === 0) hat(time, 0.45);
     }
 
     // Bass: held sub roots, then quarter wobbles, then the wobble bends
