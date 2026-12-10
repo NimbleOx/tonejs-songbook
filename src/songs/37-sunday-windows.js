@@ -1,4 +1,4 @@
-import { createArrangement } from "../lib/arranged-song.js";
+import { createArrangement, loadArrangement } from "../lib/arranged-song.js";
 
 // Ab-major soul: a short organ call and an electric-piano answer. Borrowed
 // minor iv (Dbm) supplies the ache before the final major-sixth resolution.
@@ -16,7 +16,7 @@ export const info = {
   ],
 };
 export const score = {
-  sound: { chords: "electric", lead: "organ", accent: "electric", room: .6, echo: .08, leadVolume: 2, bassVolume: -18, kickVolume: -18 }, strum: .015,
+  sound: { chords: "electric", lead: "organ", accent: "electric", room: .6, echo: .08, leadVolume: 2, bassVolume: -18, padVolume: -3.5, kit: true, kickVolume: -9 }, strum: .015,
   harmony: {
     A: ["Ab1 C3 Eb3 G3 Bb3", "Eb2 Bb3 Eb4 G4 Bb4", "F2 Ab3 C4 Eb4 G4", "C2 Bb3 E4 G4 Bb4", "Db2 Ab3 C4 F4 Ab4", "Db2 Ab3 B3 E4 Ab4", "Ab1 G3 Bb3 C4 Eb4", "Eb2 G3 Bb3 Db4 F4"],
     B: ["Db2 Ab3 C4 F4 Ab4", "Eb2 Bb3 Db4 G4 Bb4", "C2 Bb3 Eb4 G4 Bb4", "F2 A3 C4 Eb4 G4", "Bb1 Ab3 C4 Db4 F4", "Eb2 G3 Bb3 Db4 F4", "Ab1 G3 Bb3 C4 Eb4", "Ab1 Gb3 Bb3 C4 Eb4"],
@@ -35,4 +35,5 @@ export const score = {
     hush: { bass: "r-------f-------", comp: "x.......x.......", chordLength: 7 },
   },
 };
+export const load = () => loadArrangement(score);
 export const createSong = () => createArrangement(info, score);

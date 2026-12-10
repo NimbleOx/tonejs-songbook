@@ -125,9 +125,16 @@ same hit, so a repeated hit doesn't sound like a machine. Blue Ledger is a full
 example: a recorded kit, plucked bass, piano and muted trumpet, whose scoops and
 falls are bends.
 
-Songs built on `src/lib/arranged-song.js` choose `"piano"` as a part's preset
-instead (`sound: { chords: "piano", lead: "piano", bass: "piano" }`) and export
-`load = () => loadArrangement(score)`. Ink on the Platform is the example.
+Songs built on `src/lib/arranged-song.js` choose recorded presets by name instead
+(`sound: { chords: "piano", lead: "piano", bass: "piano" }`) and export
+`load = () => loadArrangement(score)`. The recorded presets are `piano`, `felt` (the
+same piano, darkened), `strings` (also every song's pad), `guitar` (steel strings),
+`nylon`, `marimba`, `vibes`, `trumpet`, `horn` and `clarinet`. `mallet`, `brass` and
+`reed` are their synthesized counterparts, kept for songs that want a machine's
+sound, as are `electric`, `glass`, `organ`, `analog` and `pluck`. `kit: true` plays
+the drums on the recorded kit, and an object swaps single drums for other hits:
+Red Mesa Wire's `kit: { rim: "hand-percussion/congaHigh", hat: "hand-percussion/shaker" }`.
+Ink on the Platform is the example.
 
 The instruments (their names are what `sampler()` and `kit()` take):
 

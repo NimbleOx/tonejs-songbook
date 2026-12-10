@@ -17,7 +17,7 @@ export const info = {
   ],
 };
 export const score = {
-  sound: { chords: "piano", lead: "piano", bass: "piano", accent: "strings", room: .8, echo: .08, leadVolume: 2.5, bassVolume: -8 }, strum: .02, arpLength: 2.5,
+  sound: { chords: "piano", lead: "piano", bass: "piano", accent: "strings", room: .8, echo: .08, leadVolume: 2.5, bassVolume: -8, accentVolume: -.5, padVolume: -3 }, strum: .02, arpLength: 2.5,
   harmony: {
     A: ["G2 Bb3 D4 F4 A4", "Eb2 Bb3 D4 G4 Bb4", "Bb1 Bb3 D4 F4 A4", "F2 A3 C4 F4 G4", "C2 G3 Bb3 D4 Eb4", "G2 G3 Bb3 D4 F4", "A1 G3 A3 C4 Eb4", "D2 F#3 A3 C4 Eb4"],
     B: ["Bb1 A3 C4 D4 F4", "F2 A3 C4 F4 G4", "G2 Bb3 D4 F4 A4", "D2 A3 D4 F4 A4", "Eb2 G3 Bb3 D4 F4", "C2 G3 Bb3 D4 Eb4", "F2 A3 C4 Eb4 G4", "D2 A3 C4 F#4 A4"],

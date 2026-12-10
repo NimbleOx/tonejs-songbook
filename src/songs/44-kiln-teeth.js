@@ -1,4 +1,4 @@
-import { createArrangement } from "../lib/arranged-song.js";
+import { createArrangement, loadArrangement } from "../lib/arranged-song.js";
 
 export const info = {
   title: "Kiln Teeth", style: "Warehouse techno", bpm: 138, length: 128,
@@ -42,4 +42,5 @@ const score = {
     pilot: { kick: "x.......x.......", rim: "......o.......x.", comp: "x...............", chordLength: 8, bass: "r-------..o-..f-" },
   },
 };
+export const load = () => loadArrangement(score);
 export const createSong = () => createArrangement(info, score);

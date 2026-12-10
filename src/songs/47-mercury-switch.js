@@ -1,4 +1,4 @@
-import { createArrangement } from "../lib/arranged-song.js";
+import { createArrangement, loadArrangement } from "../lib/arranged-song.js";
 
 export const info = {
   title: "Mercury Switch", style: "Acid electro", bpm: 146, length: 128,
@@ -47,4 +47,5 @@ const score = {
     float: { bass: "r-----------f---" },
   },
 };
+export const load = () => loadArrangement(score);
 export const createSong = () => createArrangement(info, score);

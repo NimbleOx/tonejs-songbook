@@ -1,4 +1,4 @@
-import { createArrangement } from "../lib/arranged-song.js";
+import { createArrangement, loadArrangement } from "../lib/arranged-song.js";
 
 export const info = {
   title: "Pocket Dial", style: "Bassline garage", bpm: 132, swing: .24, length: 112,
@@ -46,4 +46,5 @@ const score = {
     ring: { bass: "r------...f--...", comp: "x.....o.......x.", chordLength: 3.5 },
   },
 };
+export const load = () => loadArrangement(score);
 export const createSong = () => createArrangement(info, score);
