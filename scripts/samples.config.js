@@ -176,6 +176,12 @@ export const INSTRUMENTS = {
     title: "Bassoon", source: "vsco", seconds: 5, level: 1.5,
     layers: [{ groups: [group("Woodwinds/Bassoon/sus", /_v1_1\.wav$/, { octave: 1 })] }],
   },
+  harmonica: {
+    // A chromatic harmonica, held with the player's own vibrato: a free reed, so
+    // the nearest recorded relative of a melodica
+    title: "Chromatic harmonica (Hohner Super 64), with vibrato", source: "vcsl", seconds: 4, level: 1.5,
+    layers: [{ groups: [group("Aerophones/Free Aerophones/Harmonica-Hohner-Super64/Sustains/Vib", /_Vib_[A-G]\d\.wav$/, { octave: 1 })] }],
+  },
 
   // ── Tuned percussion ──
   // VCSL names these an octave below how they sound: the marimba is a 4.5-octave

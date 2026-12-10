@@ -148,7 +148,7 @@ The instruments (their names are what `sampler()` and `kit()` take):
 | --- | --- |
 | Keys | `piano`, `harmonium` (also a stand-in for bandoneon) |
 | Strings | `strings` (a section: cellos, violas, violins), `strings-spiccato` (the section's short bounced strokes), `violin` (solo), `contrabass` (bowed), `contrabass-pizz` (plucked: jazz and tango bass), `harp`, `guitar-nylon`, `guitar-acoustic` |
-| Brass and wind | `trumpet`, `trumpet-harmon` (muted), `horn`, `trombone`, `flute`, `clarinet`, `bassoon` |
+| Brass and wind | `trumpet`, `trumpet-harmon` (muted), `horn`, `trombone`, `flute`, `clarinet`, `bassoon`, `harmonica` (chromatic, with vibrato: also a stand-in for melodica) |
 | Tuned percussion | `marimba`, `vibraphone`, `glockenspiel`, `timpani` |
 | Kits | `drums` (kick, snare, ghost, rim, hat, hatOpen, hatPedal, tom, tomLow, ride, bell, crash), `orchestral-percussion` (bassDrum, cymbals, snare, gong), `hand-percussion` (cajonBass, cajonTone, cajonSlap, claps, clap, shaker, woodblock, claves, anvil, frameDrum, frameDrumMuted, handBell, conga, congaLow, congaHigh) |
 
