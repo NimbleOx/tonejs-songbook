@@ -34,9 +34,17 @@
 //  (at the bottom) and works everything out from (bar, step, section),
 //  so playback can start at any section. Slow changes (how near the
 //  horses are, the wind, the choir's vowel) are automation lanes.
+//
+//  Most of the band is recorded (src/lib/samples.js): a steel-string
+//  guitar (played through the spring reverb and slapback, for the
+//  twang), the strummed guitar, a pizzicato double bass, a trumpet,
+//  timpani, an anvil, a woodblock for the hooves and a floor tom. The
+//  whistle and the choir are still synthesized (there are no free
+//  recordings of either worth using), and so are the wind and brushes.
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { automation, collector, everyStep, hit, lineAt, noteAt, sectionAt, steps } from "../lib/music.js";
+import { kit, loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Dust Devil",
@@ -73,6 +81,10 @@ export const info = {
     },
   ],
 };
+
+// The recordings the band plays; the player loads them before the song starts.
+export const load = () =>
+  Promise.all(["guitar-acoustic", "trumpet", "contrabass-pizz", "timpani", "hand-percussion", "drums"].map(loadSamples));
 
 // ── Harmony ──────────────────────────────────────────────────
 //   root:    the bass note (the bass and the guitar riff are built on it)
@@ -247,6 +259,8 @@ const CLOPS = {
   clock8: "t.k. t.k. t.k. t.k.",
 };
 const CLOP_NOTES = { l: "B4", m: "D5", h: "F#5", t: "A5", k: "E5" };
+// Instrument levels in dB: the first place to look when balancing.
+const VOLUME = { guitar: -6, trumpet: 1.5, strum: -20, bass: -3.5, clop: -12, drum: -4, timpani: -4.5, anvil: -13 };
 
 // Bass: r = root, f = fifth, o = octave, "-" holds
 const BASS = {
@@ -412,24 +426,16 @@ export function createSong() {
   windPan.connect(send(0.3));
   wind.start("+0");
 
-  // ── Guitar: a plucked saw whose filter snaps shut (the twang), a
-  //    presence bump, vibrato, then spring reverb, slapback and echo ─
+  // ── Guitar: a recorded steel-string guitar with a presence bump and
+  //    vibrato, then spring reverb, slapback and echo for the twang ─
   const guitarVibrato = add(new Tone.Vibrato({ frequency: 5.5, depth: 0 }));
   const guitarGain = add(new Tone.Gain(1)); // follows GUITAR_LEVEL
   const guitarPan = add(new Tone.Panner(-0.2));
-  const guitar = add(
-    new Tone.MonoSynth({
-      oscillator: { type: "sawtooth" },
-      filter: { type: "lowpass", Q: 1.2, rolloff: -24 }, // -24 stacks two filters: a higher Q spikes every pluck
-      envelope: { attack: 0.003, decay: 3, sustain: 0.06, release: 0.35 },
-      filterEnvelope: { attack: 0.002, decay: 0.3, sustain: 0.22, release: 0.4, baseFrequency: 260, octaves: 3.5 },
-      volume: -13,
-    }),
-  );
+  const guitar = add(sampler("guitar-acoustic", { release: 0.35, volume: VOLUME.guitar }));
   guitar.chain(
     guitarVibrato,
     add(new Tone.Filter({ type: "peaking", frequency: 1900, Q: 1.2, gain: 4 })),
-    add(new Tone.Filter({ type: "lowpass", frequency: 3600, rolloff: -24 })),
+    add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -12 })),
     guitarGain,
     guitarPan,
     out,
@@ -466,27 +472,10 @@ export function createSong() {
   );
   breath.chain(breathFilter, add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -24 })), whistleBus);
 
-  // ── Trumpet: a saw through a lowpass that opens on each attack
-  //    ("bwah"), a brassy bump at 1.3 kHz and a slow vibrato ─────────
-  const trumpetVibrato = add(new Tone.Vibrato({ frequency: 4.4, depth: 0 }));
+  // ── Trumpet: a recorded one, with its own vibrato ───────────────
   const trumpetPan = add(new Tone.Panner(0.08));
-  const trumpet = add(
-    new Tone.MonoSynth({
-      oscillator: { type: "sawtooth" },
-      filter: { type: "lowpass", Q: 1.2, rolloff: -24 },
-      envelope: { attack: 0.035, decay: 0.25, sustain: 0.85, release: 0.22 },
-      filterEnvelope: { attack: 0.05, decay: 0.4, sustain: 0.6, release: 0.3, baseFrequency: 800, octaves: 2.5 },
-      portamento: 0.02,
-      volume: -12,
-    }),
-  );
-  trumpet.chain(
-    trumpetVibrato,
-    add(new Tone.Filter({ type: "peaking", frequency: 1300, Q: 1, gain: 4 })),
-    add(new Tone.Filter({ type: "lowpass", frequency: 4500, rolloff: -24 })),
-    trumpetPan,
-    out,
-  );
+  const trumpet = add(sampler("trumpet", { attack: 0.01, release: 0.22, volume: VOLUME.trumpet }));
+  trumpet.chain(add(new Tone.Filter({ type: "lowpass", frequency: 6000, rolloff: -12 })), trumpetPan, out);
   trumpetPan.connect(send(0.3));
   trumpetPan.connect(echoSend(0.1));
 
@@ -541,53 +530,27 @@ export function createSong() {
   );
   choirStab.connect(choirIn);
 
-  // ── Strummed acoustic: a bright, quickly fading tone per string,
-  //    each string a few milliseconds after the last ──────────────
+  // ── Strummed acoustic: the recorded guitar again, each string a few
+  //    milliseconds after the last ──────────────────────────────────
   const strumPan = add(new Tone.Panner(0.3));
-  const strummer = add(
-    new Tone.PolySynth({
-      voice: Tone.Synth,
-      maxPolyphony: 24, // a strum every 16th or two, each string ringing about 0.4 s
-      options: {
-        oscillator: { type: "custom", partials: [1, 0.55, 0.4, 0.28, 0.2, 0.14, 0.1, 0.07, 0.05, 0.035] },
-        envelope: { attack: 0.003, decay: 0.45, sustain: 0, release: 0.12 },
-        volume: -25,
-      },
-    }),
-  );
+  const strummer = add(sampler("guitar-acoustic", { release: 0.12, volume: VOLUME.strum }));
   strummer.chain(
-    add(new Tone.Filter({ type: "peaking", frequency: 220, Q: 0.9, gain: 3 })),
     add(new Tone.Filter(140, "highpass")),
-    add(new Tone.Filter({ type: "lowpass", frequency: 3200, rolloff: -12 })),
+    add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -12 })),
     strumPan,
     bandIn,
   );
 
-  // ── Deep bass: a plucked, round saw, like a big upright ─────────
-  const bass = add(
-    new Tone.MonoSynth({
-      oscillator: { type: "sawtooth" },
-      filter: { type: "lowpass", Q: 1, rolloff: -24 },
-      envelope: { attack: 0.005, decay: 0.6, sustain: 0.45, release: 0.12 },
-      filterEnvelope: { attack: 0.003, decay: 0.2, sustain: 0.25, release: 0.15, baseFrequency: 85, octaves: 2.8 },
-      volume: -12,
-    }),
-  );
-  bass.chain(add(new Tone.Filter({ type: "lowpass", frequency: 800, rolloff: -24 })), bandIn);
+  // ── Deep bass: a plucked double bass ───────────────────────────
+  const bass = add(sampler("contrabass-pizz", { release: 0.12, volume: VOLUME.bass }));
+  bass.chain(add(new Tone.Filter({ type: "lowpass", frequency: 1500, rolloff: -12 })), bandIn);
 
   // ── Percussion ──────────────────────────────────────────────
-  // Clip-clops (and the standoff's clock): short hollow woodblock knocks
+  // Clip-clops (and the standoff's clock): a recorded woodblock, tuned
+  // per knock (CLOP_NOTES, measured from D5)
   const clopPan = add(new Tone.Panner(-0.15));
-  const clopper = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.008,
-      octaves: 1.5,
-      oscillator: { type: "triangle" },
-      envelope: { attack: 0.001, decay: 0.08, sustain: 0, release: 0.03 },
-      volume: -15,
-    }),
-  );
-  clopper.chain(add(new Tone.Filter(300, "highpass")), add(new Tone.Filter({ type: "lowpass", frequency: 4000 })), clopPan, bandIn);
+  const clopper = add(kit("hand-percussion", { levels: { woodblock: VOLUME.clop } }));
+  clopper.chain(add(new Tone.Filter(300, "highpass")), add(new Tone.Filter({ type: "lowpass", frequency: 6000, rolloff: -12 })), clopPan, bandIn);
 
   // Brushed snare: soft noise, kept well below 5 kHz
   const brush = add(
@@ -599,47 +562,23 @@ export function createSong() {
   );
   brush.chain(add(new Tone.Filter(800, "highpass")), add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -24 })), bandIn);
 
-  // A low drum under the climax gallop
-  const drum = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.05,
-      octaves: 2.5,
-      envelope: { attack: 0.002, decay: 0.4, sustain: 0, release: 0.1 },
-      volume: -13,
-    }),
-  );
-  drum.chain(add(new Tone.Filter({ type: "lowpass", frequency: 1500 })), bandIn);
+  // A low drum under the climax gallop: a floor tom, tuned down
+  const drum = add(kit("drums", { levels: { tomLow: VOLUME.drum } }));
+  drum.chain(add(new Tone.Filter({ type: "lowpass", frequency: 3000 })), bandIn);
 
-  // Timpani: a pitched boom that sweeps slightly down onto its note
-  const timpaniTone = add(new Tone.Filter({ type: "lowpass", frequency: 900, rolloff: -12 }).connect(out));
+  // Timpani: recorded, the loudest single thing in the song (it sets the peaks)
+  const timpaniTone = add(new Tone.Filter({ type: "lowpass", frequency: 2500, rolloff: -12 }).connect(out));
   timpaniTone.connect(send(0.35));
-  const timpani = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.09,
-      octaves: 1.1,
-      oscillator: { type: "triangle" },
-      envelope: { attack: 0.004, decay: 1.8, sustain: 0, release: 0.8 },
-      volume: -12, // the loudest single thing in the song: it sets the peaks
-    }).connect(timpaniTone),
-  );
+  const timpani = add(sampler("timpani", { volume: VOLUME.timpani }).connect(timpaniTone));
+  // The lowest real drum is about D2: lower notes are played an octave up
+  const drumNote = (note) => (Tone.Frequency(note).toMidi() < 38 ? Tone.Frequency(note).transpose(12).toNote() : note);
 
-  // Anvil: FM with an inharmonic ratio for the clank, settling into a
-  // ring; lowpassed so it never gets harsh
+  // Anvil: recorded, lowpassed so it never gets harsh
   const anvilPan = add(new Tone.Panner(-0.35));
-  const anvil = add(
-    new Tone.FMSynth({
-      harmonicity: 2.76,
-      modulationIndex: 9,
-      oscillator: { type: "sine" },
-      modulation: { type: "sine" },
-      envelope: { attack: 0.002, decay: 1.6, sustain: 0, release: 0.8 },
-      modulationEnvelope: { attack: 0.002, decay: 0.15, sustain: 0.12, release: 0.5 },
-      volume: -21,
-    }),
-  );
+  const anvil = add(kit("hand-percussion", { levels: { anvil: VOLUME.anvil } }));
   anvil.chain(
     add(new Tone.Filter(300, "highpass")),
-    add(new Tone.Filter({ type: "lowpass", frequency: 4200, rolloff: -24 })),
+    add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -12 })),
     anvilPan,
     out,
   );
@@ -647,23 +586,12 @@ export function createSong() {
 
   // ── Playing notes ───────────────────────────────────────────
   // Guitar: an optional bend up a whole tone, an optional whammy wobble,
-  // and vibrato that blooms on long notes.
+  // and vibrato that blooms on long notes. Bends are in cents, measured
+  // from the note's start.
   function guitarNote(time, { midi, bend, wobble }, length, velocity) {
-    const d = guitar.detune;
-    d.cancelAndHoldAtTime(time);
-    if (bend) {
-      d.linearRampToValueAtTime(-200, time + 0.005);
-      d.linearRampToValueAtTime(-200, time + 0.04);
-      d.linearRampToValueAtTime(0, time + 0.17);
-    } else {
-      d.linearRampToValueAtTime(0, time + 0.005);
-    }
+    const pitch = bend ? [[0, -200], [0.04, -200], [0.17, 0]] : [[0, 0]];
     if (wobble) {
-      for (let t = time + 0.45; t + 0.45 < time + length; t += 0.45) {
-        d.linearRampToValueAtTime(0, t);
-        d.linearRampToValueAtTime(-90, t + 0.22);
-        d.linearRampToValueAtTime(0, t + 0.45);
-      }
+      for (let t = 0.45; t + 0.45 < length; t += 0.45) pitch.push([t, 0], [t + 0.22, -90], [t + 0.45, 0]);
     }
     const v = guitarVibrato.depth;
     v.cancelAndHoldAtTime(time);
@@ -672,7 +600,7 @@ export function createSong() {
       v.linearRampToValueAtTime(0, time + 0.3);
       v.linearRampToValueAtTime(wobble ? 0.12 : 0.3, time + Math.min(length, 1.3));
     }
-    guitar.triggerAttackRelease(hz(midi), length, time, velocity);
+    guitar.triggerAttackRelease(hz(midi), length, time, velocity, { bend: pitch.length > 1 ? pitch : undefined });
   }
 
   // Whistle: a small scoop on every note (a bigger one for "^"), the
@@ -696,20 +624,10 @@ export function createSong() {
     whistle.triggerAttackRelease(hz(midi), length * 0.95, time, velocity);
   }
 
-  // Trumpet: a lip scoop into each note and a slow vibrato on long ones
+  // Trumpet: a lip scoop into each note (a bigger one for "^")
   function trumpetNote(time, { midi, bend }, length, velocity) {
-    const d = trumpet.detune;
-    d.cancelAndHoldAtTime(time);
-    d.linearRampToValueAtTime(bend ? -100 : -20, time + 0.005);
-    d.linearRampToValueAtTime(0, time + (bend ? 0.1 : 0.04));
-    const v = trumpetVibrato.depth;
-    v.cancelAndHoldAtTime(time);
-    v.linearRampToValueAtTime(0, time + 0.06);
-    if (length > 0.5) {
-      v.linearRampToValueAtTime(0, time + 0.3);
-      v.linearRampToValueAtTime(0.22, time + Math.min(length, 1));
-    }
-    trumpet.triggerAttackRelease(hz(midi), length * 0.94, time, velocity);
+    const scoop = [[0, bend ? -100 : -20], [bend ? 0.1 : 0.04, 0]];
+    trumpet.triggerAttackRelease(hz(midi), length * 0.94, time, velocity, { bend: scoop });
   }
 
   // The note of a melody line that starts on this 16th, if any
@@ -740,18 +658,19 @@ export function createSong() {
 
   const bassNote = (time, chord, symbol, length, velocity = 0.9) =>
     bass.triggerAttackRelease(hz(bassRoot(chord) + INTERVALS[symbol]), length * 0.9, time, velocity);
-  const clop = (time, symbol, velocity) => clopper.triggerAttackRelease(CLOP_NOTES[symbol], 0.05, time, velocity);
+  const clop = (time, symbol, velocity) =>
+    clopper.play("woodblock", time, velocity, { rate: 2 ** ((Tone.Frequency(CLOP_NOTES[symbol]).toMidi() - 74) / 12) });
   const stab = (time, chord, velocity = 1) => choirStab.triggerAttackRelease(chord.full, steps(1.6), time, velocity);
-  const boom = (time, note, velocity) => timpani.triggerAttackRelease(note, 1.5, time, velocity);
-  const clank = (time, velocity) => anvil.triggerAttackRelease("A5", 0.4, time, velocity);
+  const boom = (time, note, velocity) => timpani.triggerAttackRelease(drumNote(note), 1.5, time, velocity);
+  const clank = (time, velocity) => anvil.play("anvil", time, velocity);
   const brushHit = (time, velocity) => brush.triggerAttackRelease(0.08, time, velocity);
 
   // Rolls: two strokes per 16th, getting louder from `from` to `to` as
   // progress goes from 0 to 1.
   function timpaniRoll(time, note, progress, from, to) {
     const velocity = from + (to - from) * progress;
-    timpani.triggerAttackRelease(note, 0.6, time, velocity);
-    timpani.triggerAttackRelease(note, 0.6, time + steps(0.5), velocity * 0.92);
+    timpani.triggerAttackRelease(drumNote(note), 0.6, time, velocity);
+    timpani.triggerAttackRelease(drumNote(note), 0.6, time + steps(0.5), velocity * 0.92);
   }
   function brushRoll(time, progress, from, to) {
     const velocity = from + (to - from) * progress;
@@ -787,7 +706,7 @@ export function createSong() {
       const v = hit(SNARES[parts.snare], step);
       if (v) brushHit(time, v * (0.85 + 0.15 * hash(bar, step, 4)));
     }
-    if (parts.drum && hit(LOW_DRUM, step)) drum.triggerAttackRelease("B1", 0.3, time, step === 0 ? 0.9 : 0.7);
+    if (parts.drum && hit(LOW_DRUM, step)) drum.play("tomLow", time, step === 0 ? 0.9 : 0.7, { rate: 0.85 });
   }
 
   // A snare-and-timpani fill over the last beat of a bar
