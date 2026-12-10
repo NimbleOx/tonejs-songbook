@@ -6,7 +6,7 @@
 //  octave pops, a bright FM electric piano, clean funk guitar chops
 //  (short saw plucks through a bandpass), a synth brass section, disco
 //  drums with claps and open hats, lush strings in the choruses and a
-//  sweet singing lead with a delayed vibrato.
+//  flute singing the tune.
 //
 //  The harmony lives on major 7th and 9th chords and secondary
 //  dominants (A7 → Dm, D7 → Gm, G7 → C), with a minor iv (Bbm6) for the
@@ -32,9 +32,9 @@
 //   104  Outro         the hook again with the brass under it, resolving to
 //                      the tonic as everything fades
 //
-//  The drums, claps and strings are recordings (see src/lib/samples.js).
-//  The bass, electric piano, guitar chops, brass and lead are the
-//  synthesizers they were on records like this.
+//  The drums, claps, strings and flute are recordings (see
+//  src/lib/samples.js). The bass, electric piano, guitar chops and brass
+//  are the synthesizers they were on records like this.
 //
 //  Like Gravity Well, one conductor function runs on every 16th note
 //  (at the bottom) and works everything out from (bar, step, section),
@@ -455,11 +455,11 @@ function closeHarmony(top, c, key) {
 const fold = (m) => (m > 40 ? fold(m - 12) : m);
 
 // The recordings the song plays; the player loads them before it starts.
-export const load = () => Promise.all(["drums", "hand-percussion", "strings"].map(loadSamples));
+export const load = () => Promise.all(["drums", "hand-percussion", "strings", "flute"].map(loadSamples));
 
 // Levels in dB of the recorded instruments: the first place to look when balancing.
 // ghost, toms and openHat are set against the rest of their kit.
-const VOLUME = { kick: 0, snare: -8.5, ghost: -13, toms: 0, claps: -21, hats: -31, openHat: 0, crash: -39, strings: -19.5 };
+const VOLUME = { kick: 0, snare: -8.5, ghost: -13, toms: 0, claps: -21, hats: -31, openHat: 0, crash: -39, strings: -19.5, flute: 1 };
 
 export function createSong() {
   const { add, dispose } = collector();
@@ -693,35 +693,17 @@ export function createSong() {
   const strings = add(sampler("strings", { ...PAD, volume: VOLUME.strings }).connect(stringTone));
   const stringRuns = add(sampler("strings", { ...RUN_ENVELOPE, volume: VOLUME.strings }).connect(stringTone));
 
-  // ── Lead: a soft, rounded wave (between triangle and saw), a little
-  //    portamento, and vibrato that only fades in on long notes
-  // A steep lowpass: the upper partials of high notes would otherwise make the choruses glassy
-  const leadTone = add(new Tone.Filter({ type: "lowpass", frequency: 3000, rolloff: -24 }));
+  // ── Lead: a recorded flute, with its own breath and vibrato. Each note
+  //    fades into the next, so a phrase is played in one breath.
+  // A lowpass takes the air off the top: high notes would otherwise make the choruses glassy
+  const leadTone = add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -12 }));
   const leadLevel = add(new Tone.Gain(1).connect(musicBus)); // follows LEVELS
-  const lead = add(
-    new Tone.Synth({
-      oscillator: { type: "custom", partials: [1, 0.5, 0.3, 0.17, 0.1, 0.06, 0.035] },
-      envelope: { attack: 0.025, decay: 0.2, sustain: 0.8, release: 0.25 },
-      portamento: 0.03,
-      volume: -13,
-    }),
-  );
+  const lead = add(sampler("flute", { attack: 0.01, release: 0.16, volume: VOLUME.flute }));
   lead.chain(leadTone, leadLevel);
   leadLevel.connect(send(0.22));
   leadLevel.connect(echo(0.14));
-  const vibrato = add(new Tone.LFO({ frequency: 5.3, min: -20, max: 20, amplitude: 0 }).start());
-  vibrato.connect(lead.detune);
 
-  function leadNote(note, time, length, velocity) {
-    const depth = vibrato.amplitude;
-    depth.cancelAndHoldAtTime(time);
-    depth.linearRampToValueAtTime(0, time + 0.03);
-    if (length > 0.4) {
-      depth.linearRampToValueAtTime(0, time + 0.2);
-      depth.linearRampToValueAtTime(1, time + Math.min(length, 0.75));
-    }
-    lead.triggerAttackRelease(hz(note), length, time, velocity);
-  }
+  const leadNote = (note, time, length, velocity) => lead.triggerAttackRelease(hz(note), length, time, velocity);
 
   // ── Swell: pink noise rising up through a highpass into a chorus ──
   const swellFilter = add(new Tone.Filter({ type: "highpass", frequency: 400 }));
