@@ -62,9 +62,14 @@ const ui = {
 let library = initialLibrary; // replaced when a song file is saved
 let songs = library.songs;
 let current = songs.find((s) => s.id === location.hash.slice(1)) ?? songs[0];
+let bpm = current?.info.bpm; // the tempo: the song's own, until the slider moves it
 let disposeSong = null;
 let builtSong = null; // the song disposeSong belongs to
 let loadingSong = null; // a song whose samples are loading
+let playing = false; // what the Play button says: the song is playing, or about to start
+// Every Play, Stop, seek and change of song adds one. An action that had to wait
+// (for samples, or for a rebuild) gives up if another one came along meanwhile.
+let turns = 0;
 // The song list shows only songs with all of these tags that match the search.
 // Both live in the URL (?tags=chill,jazzy&q=piano), so a filtered list can be bookmarked.
 const params = new URLSearchParams(location.search);
@@ -76,6 +81,7 @@ let shownStep = 0; // last 16th note shown on screen
 let markedSong = null; // the song and section the visualizer last marked
 let markedSection = null;
 let audio = null; // created on the first click: browsers block sound until then
+let audioReady = null; // setting it up, which two quick clicks share
 
 const codeView = createCodeView(ui.code, {
   sourceOf: (song) => library.sourceOf(song),
@@ -85,7 +91,10 @@ const codeView = createCodeView(ui.code, {
 const tracksView = createTracksView(ui.tracks, { seek: (bar) => seek(bar) });
 
 const transport = () => Tone.getTransport();
-const isPlaying = () => audio !== null && transport().state === "started";
+// Not the transport's own state: that only turns to "started" when the start
+// it was given arrives, 50 ms later (see startAt), and a second press in
+// between would start it twice.
+const isPlaying = () => playing;
 
 // ── Formatting ──────────────────────────────────────────────
 
@@ -93,7 +102,6 @@ const clock = (seconds) => {
   const s = Math.max(0, Math.floor(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const bpmOf = (song) => (audio && song === current ? transport().bpm.value : song.info.bpm);
 const secondsFor = (sixteenths, bpm) => (sixteenths * 15) / bpm;
 
 // ── Rendering ───────────────────────────────────────────────
@@ -177,7 +185,12 @@ function tagButton(tag, { count, onClick } = {}) {
 
 function renderTagFilters() {
   const used = new Set(songs.flatMap(tagsOf));
-  for (const tag of activeTags) if (!used.has(tag)) activeTags.delete(tag); // a tag no song has any more
+  // A tag no song has (any more): drop it, from the address too
+  const unknown = [...activeTags].filter((tag) => !used.has(tag));
+  if (unknown.length) {
+    for (const tag of unknown) activeTags.delete(tag);
+    saveFilters();
+  }
   const listed = new Set(TAG_GROUPS.flatMap((group) => group.tags));
   const other = [...used].filter((tag) => !listed.has(tag)).sort();
   const groups = [...TAG_GROUPS, { name: "other", tags: other }]
@@ -274,7 +287,7 @@ function renderSong() {
   ui.title.textContent = info.title;
   ui.description.textContent = info.description ?? "";
   renderSongTags();
-  showTempo(bpmOf(current));
+  showTempo(bpm);
 
   ui.sections.replaceChildren();
   ui.sections.classList.toggle("loop", !info.length);
@@ -334,7 +347,6 @@ function showPosition(n, { lit = true } = {}) {
   const bar = Math.floor(n / 16);
   ui.steps.forEach((el, i) => el.classList.toggle("on", lit && i === n % 16));
 
-  const bpm = bpmOf(current);
   const section = info.sections ? `${sectionAt(info, bar).name} · ` : "";
   ui.position.textContent = `${section}bar ${bar + 1}${info.length ? ` of ${info.length}` : ""}`;
   if (lit) markSection(bar);
@@ -355,9 +367,17 @@ function showPosition(n, { lit = true } = {}) {
 
 // ── Audio ───────────────────────────────────────────────────
 
-async function ensureAudio() {
-  if (audio) return;
-  await Tone.start();
+// Sets the sound up, once. Two quick clicks share the same setup, so the step
+// callback and the master chain are never added twice.
+function ensureAudio() {
+  audioReady ??= Tone.start().then(setUpAudio, (error) => {
+    audioReady = null; // so the next click tries again
+    throw error;
+  });
+  return audioReady;
+}
+
+function setUpAudio() {
   // Master chain: a fader (for quick fades when stopping or jumping) and a
   // limiter so loud songs don't clip. (Tone.Limiter lets go after only 10 ms,
   // which lets bass peaks straight through, so this is a compressor set up as
@@ -373,23 +393,29 @@ async function ensureAudio() {
 
   transport().scheduleRepeat(onStep, "16n");
   audio = { fader, fft, wave };
-  applySettings(current.info);
-  await buildSong();
+  setTransport(); // at the slider's tempo, if it was moved before the first Play
 }
 
-function applySettings(info) {
-  transport().bpm.value = info.bpm;
-  transport().swing = info.swing ?? 0;
+// The current song's own tempo and swing. The slider can change the tempo after.
+function applySettings() {
+  bpm = current.info.bpm;
+  showTempo(bpm);
+  if (audio) setTransport();
+}
+
+function setTransport() {
+  transport().bpm.value = bpm;
+  transport().swing = current.info.swing ?? 0;
   transport().swingSubdivision = "16n";
-  showTempo(info.bpm);
 }
 
 // A song with recorded instruments exports load(). The first time, that downloads
 // its samples (the Play button says so if it takes a moment); after that it's instant.
 async function loadSamples(song) {
   loadingSong = song;
-  const label = ui.play.textContent === "Loading…" ? "Play" : ui.play.textContent; // put back afterwards
-  const slow = setTimeout(() => (ui.play.textContent = "Loading…"), 100);
+  const slow = setTimeout(() => {
+    if (song === current) ui.play.textContent = "Loading…";
+  }, 100);
   try {
     await song.load();
     return true;
@@ -399,54 +425,74 @@ async function loadSamples(song) {
   } finally {
     clearTimeout(slow);
     if (loadingSong === song) loadingSong = null;
-    ui.play.textContent = label;
+    if (song === current) showPlaying(); // put the label back
   }
 }
 
 async function buildSong() {
   const song = current;
-  if (song.load && !(await loadSamples(song))) {
-    disposeSong?.();
-    disposeSong = builtSong = null; // so Play tries again
-    return;
+  const loaded = !song.load || (await loadSamples(song));
+  if (song !== current) return; // another song was picked while this one loaded: leave its copy alone
+  // Nothing counts as built until the new copy is, so if it can't be, Play tries again
+  const dispose = disposeSong;
+  disposeSong = builtSong = null;
+  try {
+    dispose?.();
+    if (!loaded) return;
+    disposeSong = song.createSong();
+    builtSong = song;
+    needsRebuild = false;
+  } catch (error) {
+    console.error(`Couldn't build ${song.info.title}:`, error);
   }
-  if (song !== current) return; // another song was picked while this one loaded
-  disposeSong?.();
-  disposeSong = song.createSong();
-  builtSong = song;
-  needsRebuild = false;
 }
 
 // Fade out, throw away everything that is still ringing, and build a fresh copy.
 // The fade starts on the audio clock as it is now (Tone.immediate(): Tone.now()
 // runs 0.1 s ahead), and the old song is only thrown away once the fade has
-// finished, so it's never cut off while it can still be heard.
+// finished, so it's never cut off while it can still be heard. If another
+// rebuild starts before this one is done, that one brings the sound back up.
 const FADE = 0.03;
+let rebuilding = null; // the latest rebuild, until it's done
 function rebuild() {
   const gain = audio.fader.gain;
   gain.rampTo(0, FADE, Tone.immediate());
-  return new Promise((resolve) =>
+  const done = new Promise((resolve) =>
     setTimeout(
       () =>
         buildSong().finally(() => {
-          gain.cancelScheduledValues(Tone.now());
-          gain.setValueAtTime(1, Tone.now()); // back up before the new song's first note
+          if (rebuilding === done) {
+            rebuilding = null;
+            gain.cancelScheduledValues(Tone.now());
+            gain.setValueAtTime(1, Tone.now()); // back up before the new song's first note
+          }
           resolve();
         }),
       FADE * 1000 + 30,
     ),
   );
+  rebuilding = done;
+  return done;
 }
 
-// Runs on every 16th note while playing.
+// Runs on every 16th note while playing. It runs on the audio clock, a moment
+// before the note is heard, and keeps running in a background tab.
 function onStep(time) {
+  if (!playing) return; // stopped, or the end came, earlier in this turn of the clock
   const n = Math.floor(transport().getTicksAtTime(time) / (transport().PPQ / 4) + 0.01);
   const { length } = current.info;
-  Tone.getDraw().schedule(() => {
-    if (!isPlaying()) return;
-    if (length && n >= length * 16) finish();
-    else showPosition(n);
-  }, time);
+  if (length && n >= length * 16) finish(time);
+  else draw(() => showPosition(n), time);
+}
+
+// Shows something on screen at `time`, when it's heard, unless something has
+// been pressed by then. A background tab doesn't draw, and what it was given to
+// draw would only be thrown away when it's shown again, so it's given nothing:
+// it catches up when it's shown (see "visibilitychange" below).
+function draw(show, time) {
+  if (document.hidden) return;
+  const turn = turns;
+  Tone.getDraw().schedule(() => turn === turns && show(), time);
 }
 
 // ── Transport ───────────────────────────────────────────────
@@ -459,55 +505,70 @@ function startAt(bar) {
   markedSection = null; // mark the section we start in, even if it's the same one
   const ticks = bar * transport().PPQ * 4;
   transport().start("+0.05", ticks > 0 ? `${ticks - 1}i` : 0);
+  playing = true;
+  showPlaying();
 }
 
 // The Play button's label, and the little equalizer on the playing song's card
-function showPlaying(playing) {
+function showPlaying() {
   ui.play.textContent = playing ? "Stop" : "Play";
   document.body.classList.toggle("playing", playing);
 }
 
 async function play() {
-  if (loadingSong) return; // Play was pressed again while the samples load
-  const justBuilt = !audio; // ensureAudio builds the song the first time
+  if (loadingSong?.id === current.id) return; // its samples are loading (the button says so)
+  const turn = ++turns;
   await ensureAudio();
-  if (isPlaying()) return;
+  await rebuilding; // a Stop or a change of song that is still rebuilding goes first
+  if (turn !== turns || playing) return; // something else was pressed meanwhile
   // After a song has played to its end, its fades and filters sit where the end left
   // them (some songs fade to near silence), so start again from a fresh copy.
-  // The same if its samples didn't load last time.
-  if (needsRebuild || (!justBuilt && builtSong?.id !== current.id)) await rebuild();
-  if (builtSong?.id !== current.id) return; // its samples didn't load (the console says why)
+  // The same if its samples didn't load last time, or it isn't built yet.
+  if (needsRebuild || builtSong?.id !== current.id) await (builtSong ? rebuild() : buildSong());
+  if (turn !== turns) return;
+  if (builtSong?.id !== current.id) return; // it couldn't be built (the console says why)
   startAt(cueBar);
-  showPlaying(true);
 }
 
 async function stop() {
-  if (!isPlaying()) return;
+  if (!playing) return;
+  turns++;
   transport().stop();
-  showPlaying(false);
+  playing = false;
+  showPlaying();
   showPosition(cueBar * 16, { lit: false });
   await rebuild();
 }
 
-// The song reached its end: stop and let the last notes ring out.
-function finish() {
+// The song reached its end: stop, on the audio clock (so a song in a background
+// tab ends too), and let the last notes ring out. It stops at now(), where the
+// clock has worked up to, rather than at `time`: inside that stretch Tone
+// would count the rest of it from tick 0 again, replaying the song's first
+// tick. Nothing is played past the end, so the extra moment is silent.
+function finish(time) {
   transport().stop();
+  playing = false;
   needsRebuild = true; // but not now: let the last notes ring out
   cueBar = 0;
-  showPlaying(false);
-  showPosition(0, { lit: false });
+  draw(() => {
+    showPlaying();
+    showPosition(0, { lit: false });
+  }, time);
 }
 
 async function seek(bar) {
   const { length } = current.info;
   cueBar = Math.max(0, Math.min(bar, (length ?? Infinity) - 1));
-  if (isPlaying()) {
+  if (playing) {
+    const turn = ++turns;
     transport().stop();
     await rebuild();
-    startAt(cueBar);
-  } else {
-    showPosition(cueBar * 16, { lit: false });
+    if (turn !== turns) return; // Stop, another seek or another song came first
+    if (builtSong?.id === current.id) return startAt(cueBar);
+    playing = false; // it couldn't be rebuilt (the console says why)
+    showPlaying();
   }
+  showPosition(cueBar * 16, { lit: false });
 }
 
 function jumpSection(direction) {
@@ -519,17 +580,19 @@ function jumpSection(direction) {
 }
 
 async function selectSong(id, { autoplay = false } = {}) {
-  const wasPlaying = isPlaying();
-  if (wasPlaying) transport().stop();
+  const turn = ++turns;
+  if (playing) transport().stop();
+  playing = false;
   current = songs.find((s) => s.id === id) ?? songs[0];
   cueBar = 0;
   history.replaceState(null, "", `#${current.id}`);
+  applySettings(); // first: the time readout is worked out at this song's tempo
   renderLibrary();
   renderSong();
-  showPlaying(false);
+  showPlaying();
   if (audio) {
-    applySettings(current.info);
     await rebuild();
+    if (turn !== turns) return; // another song, Play or Stop came first
   }
   if (autoplay) await play();
 }
@@ -585,9 +648,11 @@ const volumeDb = () => Tone.gainToDb((Number(ui.volume.value) / 100) ** 2);
 
 ui.play.addEventListener("click", () => (isPlaying() ? stop() : play()));
 
+// Before the first Play there's no transport yet: the tempo waits in `bpm`
 ui.tempo.addEventListener("input", () => {
-  ui.tempoValue.textContent = ui.tempo.value;
-  if (audio) transport().bpm.rampTo(Number(ui.tempo.value), 0.1);
+  bpm = Number(ui.tempo.value);
+  ui.tempoValue.textContent = bpm;
+  if (audio) transport().bpm.rampTo(bpm, 0.1);
   if (!isPlaying()) showPosition(cueBar * 16, { lit: false });
 });
 
@@ -620,6 +685,8 @@ document.addEventListener("keydown", (e) => {
   if (e.target.matches("input[type=search], input[type=text], textarea, select")) return; // typing
   const onSlider = e.target.matches("input[type=range]");
   if (e.code === "Space") {
+    // On a tick box (the code view's Follow) or the tips' summary, Space is theirs
+    if (e.target.matches("input[type=checkbox], summary")) return;
     // preventDefault also stops a focused button from being "clicked" by the space bar
     e.preventDefault();
     isPlaying() ? stop() : play();
@@ -641,9 +708,28 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+// A song's address typed in, or a link to one, picks it (and keeps playing if
+// a song was playing). An address that's no song's is put back to this one's.
+window.addEventListener("hashchange", () => {
+  if (!current) return;
+  const song = songs.find((s) => s.id === location.hash.slice(1));
+  if (!song) history.replaceState(null, "", `#${current.id}`);
+  else if (song.id !== current.id) selectSong(song.id, { autoplay: isPlaying() });
+});
+
+// A background tab draws nothing (see draw()), so bring the screen up to date
+// when it's shown again: the song may have ended meanwhile.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || !current) return;
+  if (loadingSong?.id !== current.id) showPlaying(); // leave "Loading…" alone
+  if (!isPlaying()) showPosition(cueBar * 16, { lit: false });
+});
+
 // ── Start ───────────────────────────────────────────────────
 
 if (current) {
+  // An address that's no song's shows the first song: say so in the address too
+  if (location.hash && location.hash !== `#${current.id}`) history.replaceState(null, "", `#${current.id}`);
   renderLibrary();
   renderSong();
 } else {
@@ -666,11 +752,9 @@ if (import.meta.hot) {
     current = updated;
     renderLibrary();
     if (updated.module === previous.module) return; // a different song changed
+    if (updated.info.bpm !== previous.info.bpm || updated.info.swing !== previous.info.swing) applySettings();
     renderSong();
     if (!audio) return;
-    if (updated.info.bpm !== previous.info.bpm || updated.info.swing !== previous.info.swing) {
-      applySettings(updated.info);
-    }
     rebuild();
   });
 }

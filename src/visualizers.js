@@ -20,7 +20,8 @@ const BACKGROUND = [21, 22, 28]; // the canvas's own background, #15161c
 const STORAGE_KEY = "visualizer";
 
 // Decibels to 0–1 for drawing: -85 dB and below is nothing, -10 dB is full.
-const levelOf = (db) => Math.min(1, Math.max(0, (db + 85) / 75));
+const SILENT = -85;
+const levelOf = (db) => Math.min(1, Math.max(0, (db - SILENT) / 75));
 
 // The loudest level in each of `out.length` bands, spaced evenly on a log scale
 // (like a piano keyboard) between `lo` and `hi` Hz.
@@ -285,8 +286,12 @@ function waterfall() {
           for (let r = 0; r < height; r++) {
             const { first, last, blend } = rows[r];
             let db;
-            if (blend >= 0) db = spectrum[first] + (spectrum[last] - spectrum[first]) * blend;
-            else {
+            // A silent bin is -Infinity dB, which blends into NaN (drawn black):
+            // floor both at the quietest level drawn first
+            if (blend >= 0) {
+              const a = Math.max(spectrum[first], SILENT);
+              db = a + (Math.max(spectrum[last], SILENT) - a) * blend;
+            } else {
               db = -Infinity;
               for (let b = first; b <= last && b < spectrum.length; b++) db = Math.max(db, spectrum[b]);
             }
