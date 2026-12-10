@@ -119,12 +119,21 @@ Songs built on `src/lib/arranged-song.js` choose recorded presets by name instea
 (`sound: { chords: "piano", lead: "piano", bass: "piano" }`) and export
 `load = () => loadArrangement(score)`. The recorded presets are `piano`, `felt` (the
 same piano, darkened), `strings` (also every song's pad), `guitar` (steel strings),
-`nylon`, `marimba`, `vibes`, `trumpet`, `horn` and `clarinet`. `mallet`, `brass` and
-`reed` are their synthesized counterparts, kept for songs that want a machine's
-sound, as are `electric`, `glass`, `organ`, `analog` and `pluck`. `kit: true` plays
-the drums on the recorded kit, and an object swaps single drums for other hits:
-Red Mesa Wire's `kit: { rim: "hand-percussion/congaHigh", hat: "hand-percussion/shaker" }`.
+`nylon`, `marimba`, `vibes`, `trumpet`, `horn`, `clarinet` and `violin` (solo).
+`mallet`, `brass` and `reed` are their synthesized counterparts, kept for songs that
+want a machine's sound, as are `electric`, `glass`, `organ`, `analog` and `pluck`.
+`kit: true` plays the drums on the recorded kit, and an object swaps single drums
+for other hits: Red Mesa Wire's `kit: { rim: "hand-percussion/congaHigh", hat: "hand-percussion/shaker" }`.
 Ink on the Platform is the example.
+
+The shared engine plays with a player's feel. The recorded presets, `electric` and
+`organ` land a few milliseconds behind the beat, by a different amount on every note,
+and no two notes are quite as loud; guitars strum back up on the off-beats. A recorded
+kit gets the same feel, its snare laying back the most. Synthesizers and drum machines
+keep exact time. The feel is the same on every playback; `sound: { feel: .5 }` halves
+it and `feel: 0` turns it off. The engine's room is a convolution reverb whose impulse
+`src/lib/room.js` builds once and keeps, so it is there from a section's first note;
+`room` (0 to 1) sets its size.
 
 The instruments (their names are what `sampler()` and `kit()` take):
 
@@ -158,6 +167,8 @@ result will be. Keep the total small: every song that uses an instrument downloa
 If you hear a click when a filter opens or a bass note ducks under the kick, give the change a short ramp. *Gravity Well* dips the bass just before the kick and eases it back in. Leave a little headroom when setting levels. The master limiter starts working at −2 dB.
 
 If a lead sounds harsh, listen to it alongside the hats and snare. Noise drums and bright oscillators can crowd the same frequencies. Try a low-pass filter after the distortion, or lower the hats before turning the lead up. [Cartridge](src/songs/08-cartridge.js) builds its narrow pulse waves from harmonics to control the top end.
+
+If a piano or strings sound like MIDI, check two things. Every note landing exactly on the grid at one loudness sounds mechanical even on recordings: nudge played parts a few milliseconds late and vary their velocity a little, by amounts hashed from the bar and step so every playback is the same (see `late()` in [Lime & Linen](src/songs/21-lime-and-linen.js)). Leave drum machines and sequenced synths on the grid. And Freeverb rings metallically on acoustic sounds: `new Tone.Convolver(roomImpulse(seconds))`, with `roomImpulse` from [src/lib/room.js](src/lib/room.js), sounds like a room and is ready at once after a section jump.
 
 A long release ties up a voice after the note ends. If a four-note pad drops notes on chord changes, try `pad.maxPolyphony = 16`. If two drum hits fall on the same sixteenth, give each drum its own synth. Start continuous sources such as noise beds and LFOs once in `createSong()`, then schedule changes to their level or depth.
 

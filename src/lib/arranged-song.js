@@ -2,6 +2,7 @@
 // (voicings, melodies, bass rhythms and section orchestration) live in the scores.
 import * as Tone from "tone";
 import { collector, everyStep, hit, lineAt, sectionAt, steps } from "./music.js";
+import { roomImpulse } from "./room.js";
 import { kit, loadSamples, sampler } from "./samples.js";
 
 const PRESETS = {
@@ -10,22 +11,23 @@ const PRESETS = {
   piano: { samples: "piano", release: .8, cutoff: 9000, ceiling: 10000, volume: 6.5 },
   felt: { samples: "piano", release: .8, cutoff: 2400, ceiling: 3200, volume: 6.5 }, // the same piano, darkened
   strings: { samples: "strings", attack: .45, release: 1.1, cutoff: 5000, ceiling: 7000, volume: -18 },
-  guitar: { samples: "guitar-acoustic", release: .25, cutoff: 6000, ceiling: 7000, volume: -2 }, // steel strings
-  nylon: { samples: "guitar-nylon", release: .25, cutoff: 6000, ceiling: 7000, volume: -2 },
+  guitar: { samples: "guitar-acoustic", release: .25, cutoff: 6000, ceiling: 7000, volume: -2, strummed: true }, // steel strings
+  nylon: { samples: "guitar-nylon", release: .25, cutoff: 6000, ceiling: 7000, volume: -2, strummed: true },
   marimba: { samples: "marimba", release: .35, cutoff: 6000, ceiling: 7000, volume: 0 },
   vibes: { samples: "vibraphone", release: .8, cutoff: 6000, ceiling: 7000, volume: 0 },
   trumpet: { samples: "trumpet", attack: .01, release: .16, cutoff: 6000, ceiling: 7000, volume: -12.5 },
   horn: { samples: "horn", attack: .02, release: .3, cutoff: 5000, ceiling: 6000, volume: -12.5 },
   clarinet: { samples: "clarinet", attack: .02, release: .22, cutoff: 6000, ceiling: 7000, volume: -2.5 },
+  violin: { samples: "violin", attack: .05, release: .45, cutoff: 6000, ceiling: 7000, volume: -2.5 }, // solo, for a soaring line
   // Synthesized: sounds of their own (mallet, brass and reed are the machine
   // versions of marimba, trumpet and clarinet), or instruments with no free
-  // recordings (electric piano, organ)
+  // recordings (electric piano, organ: played: true gives them a player's feel)
   mallet: { fm: true, harmonicity: 3, index: 1.1, attack: .002, decay: .9, sustain: 0, release: .35, cutoff: 4600, volume: -3 },
-  electric: { fm: true, harmonicity: 2, index: 1.8, attack: .004, decay: 1.6, sustain: .16, release: .7, cutoff: 3800, volume: -5 },
+  electric: { fm: true, harmonicity: 2, index: 1.8, attack: .004, decay: 1.6, sustain: .16, release: .7, cutoff: 3800, volume: -5, played: true },
   glass: { fm: true, harmonicity: 2.01, index: 3, attack: .005, decay: 1.8, sustain: .04, release: .8, cutoff: 4300, volume: -5 },
   reed: { wave: "triangle", attack: .035, decay: .15, sustain: .7, release: .22, cutoff: 3200, volume: -17 },
   brass: { wave: "sawtooth", attack: .025, decay: .2, sustain: .5, release: .16, cutoff: 1800, volume: -21 },
-  organ: { wave: "custom", partials: [1, .55, .2, .35, 0, .1], attack: .012, decay: .1, sustain: .8, release: .18, cutoff: 2800, volume: -21 },
+  organ: { wave: "custom", partials: [1, .55, .2, .35, 0, .1], attack: .012, decay: .1, sustain: .8, release: .18, cutoff: 2800, volume: -21, played: true },
   analog: { wave: "sawtooth", attack: .008, decay: .24, sustain: .35, release: .2, cutoff: 2600, volume: -21 },
   pluck: { wave: "triangle", attack: .003, decay: .28, sustain: .04, release: .2, cutoff: 3600, volume: -13 },
 };
@@ -40,6 +42,28 @@ const SYNTH_VOLUME = { kick: -13, snare: -16, hat: -25, rim: -23, tom: -19 };
 const kitOf = (sound) => (sound.kit ? { ...KIT, ...(sound.kit === true ? {} : sound.kit) } : null);
 const up = (note, semitones) => Tone.Frequency(note).transpose(semitones).toNote();
 const grid = (text) => text.replace(/[\s|]/g, "");
+
+// The room's tail in seconds, from a score's room (0-1, once Freeverb's
+// roomSize): about as long as Freeverb rang, a little longer since this tail
+// is smooth. ROOM_LEVEL leaves the reverb as loud as Freeverb was (the
+// convolver scales its impulse well down, by about the same at every size);
+// a score's roomVolume (dB) adjusts it.
+const roomDecay = (size) => Math.max(.5, .12 / -Math.log10(Math.min(size, .95)));
+const ROOM_LEVEL = 1.85;
+
+// A player's feel. Played instruments (the recordings, electric piano and
+// organ) land up to LATE milliseconds behind the beat, by a different amount
+// every note, and no two notes are quite as loud. A recorded kit gets the same,
+// its snare laying back the most. Synthesizers and drum machines keep their
+// exact timing and only vary in loudness. hash() makes the feel the same on
+// every playback and section jump; sound.feel scales it (0 turns it off).
+const LATE = { lead: 14, chords: 10, accent: 8, bass: 6, kick: 3, snare: 8, hat: 6, rim: 6, tom: 6 };
+function hash(a, b) {
+  let h = (a * 374761393 + b * 668265263) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
 
 // Parts that take a preset name, and the preset each plays when the score
 // doesn't say. "bass" is optional: without it the bass is the MonoSynth below;
@@ -75,9 +99,9 @@ function instruments(options) {
   const { add, dispose } = collector();
   const out = add(new Tone.Gain(options.level ?? .85));
   out.connect(add(new Tone.Filter(30, "highpass").toDestination()));
-  // Freeverb is ready immediately, including after a section seek.
-  const room = add(new Tone.Freeverb({ roomSize: options.room ?? .7, dampening: 3600, wet: 1 }));
-  room.chain(add(new Tone.Gain(.24)), out);
+  // The room's impulse is made once and kept, so it is there at once after a seek
+  const room = add(new Tone.Convolver(roomImpulse(roomDecay(options.room ?? .7))));
+  room.chain(add(new Tone.Gain(ROOM_LEVEL * Tone.dbToGain(options.roomVolume ?? 0))), out);
   const echo = add(new Tone.FeedbackDelay({ delayTime: options.delay ?? "8n.", feedback: options.feedback ?? .28, wet: 1 }));
   echo.chain(add(new Tone.Filter(2800, "lowpass")), add(new Tone.Gain(.2)), out);
   const send = (node, destination, amount) => node.connect(add(new Tone.Gain(amount).connect(destination)));
@@ -91,7 +115,7 @@ function instruments(options) {
     send(panner, room, part === "pad" ? .8 : .4);
     if (part === "chords" && options.chordEcho) send(panner, echo, options.chordEcho);
     if (part === "accent" || part === "lead") send(panner, echo, options.echo ?? .3);
-    voices[part] = { synth, filter, cutoff: p.cutoff, ceiling: p.ceiling ?? 5500 };
+    voices[part] = { synth, filter, cutoff: p.cutoff, ceiling: p.ceiling ?? 5500, played: Boolean(p.samples || p.played), strummed: p.strummed };
   }
   const bassGain = add(new Tone.Gain(1).connect(out));
   if (options.bass) {
@@ -102,7 +126,7 @@ function instruments(options) {
     const panner = add(new Tone.Panner(-.25));
     synth.chain(add(new Tone.Filter({ frequency: Math.min(p.cutoff, 5500), type: "lowpass", Q: .6, rolloff: -12 })), panner, bassGain);
     send(panner, room, .3);
-    voices.bass = { synth };
+    voices.bass = { synth, played: Boolean(p.samples || p.played) };
   } else {
     voices.bass = { synth: add(new Tone.MonoSynth({
       oscillator: { type: options.bassWave ?? "triangle" },
@@ -150,6 +174,9 @@ function instruments(options) {
   }
   return {
     add, dispose,
+    played: (part) => voices[part].played ?? false,
+    strummed: (part) => voices[part].strummed ?? false,
+    recordedKit: Boolean(recorded),
     note(part, notes, length, time, velocity = .65) {
       if (notes && velocity > 0) voices[part].synth.triggerAttackRelease(notes, steps(length), time, Math.min(1, velocity));
     },
@@ -176,8 +203,13 @@ function instruments(options) {
 // grids use r=root, f=fifth, o=octave, n=next root and c=chromatic approach.
 export function createArrangement(info, score) {
   const band = instruments(score.sound);
+  const feel = score.sound.feel ?? 1;
   band.add(everyStep(({ time, bar, step }) => {
     if (bar >= info.length) return;
+    const at = bar * 16 + step;
+    // How late a part plays this step, and how much louder or softer
+    const late = (part, played, salt) => (played ? feel * LATE[part] / 1000 * hash(at, salt) : 0);
+    const vary = (spread, salt) => 1 + feel * spread * (2 * hash(at, salt) - 1);
     const s = sectionAt(info, bar);
     const sequence = score.harmony[s.harmony ?? "A"];
     const chordIndex = s.bar % sequence.length;
@@ -189,17 +221,20 @@ export function createArrangement(info, score) {
     const groove = score.grooves[s.groove ?? "main"];
     const finish = s.bar === s.bars - 1;
     const fill = s.fill && finish && step >= 12;
-    for (const part of ["kick", "snare", "hat", "rim", "tom"]) {
+    ["kick", "snare", "hat", "rim", "tom"].forEach((part, k) => {
       const pattern = (fill && groove.fill?.[part]) || groove[part];
-      if (!pattern || !s.drums) continue;
+      if (!pattern || !s.drums) return;
       const velocity = hit(pattern, (s.bar % 2) * 16 + step);
-      if (velocity) band.drum(part, time, velocity * s.drums * (part === "hat" && step % 4 ? .68 : .9));
-    }
+      if (velocity) {
+        band.drum(part, time + late(part, band.recordedKit, 10 + k),
+          velocity * s.drums * (part === "hat" && step % 4 ? .68 : .9) * vary(part === "hat" ? .12 : .06, 20 + k));
+      }
+    });
     // Pitched bass lines give a groove its own melody independent of the chords.
     if (s.bass && groove.bassLine) {
       const line = groove.bassLine[s.bar % groove.bassLine.length];
       const event = lineAt(line, step);
-      if (event) band.note("bass", event.note, event.length * .86, time, s.bass);
+      if (event) band.note("bass", event.note, event.length * .86, time + late("bass", band.played("bass"), 1), s.bass * vary(.05, 2));
     } else if (s.bass) {
       const pattern = grid(groove.bass);
       const index = (s.bar * 16 + step) % pattern.length;
@@ -208,16 +243,20 @@ export function createArrangement(info, score) {
       if (note) {
         let duration = 1;
         while (index + duration < pattern.length && pattern[index + duration] === "-") duration++;
-        band.note("bass", note, duration * .86, time, s.bass);
+        band.note("bass", note, duration * .86, time + late("bass", band.played("bass"), 1), s.bass * vary(.05, 2));
       }
     }
     const comp = groove.comp;
     if (comp && s.chords) {
       const velocity = hit(comp, s.bar * 16 + step);
       if (velocity) {
-        // Rolled attacks leave a little space around the bass and the kick.
-        chord.forEach((note, i) => band.note("chords", note, s.chordLength ?? groove.chordLength ?? 3,
-          time + i * (score.strum ?? .007), velocity * s.chords));
+        // Rolled attacks leave a little space around the bass and the kick. A
+        // guitar strums back up on the off-beat eighths, top string first.
+        const played = band.played("chords");
+        const notes = band.strummed("chords") && step % 4 === 2 ? [...chord].reverse() : chord;
+        const start = time + late("chords", played, 3);
+        notes.forEach((note, i) => band.note("chords", note, s.chordLength ?? groove.chordLength ?? 3,
+          start + i * (score.strum ?? .007) * (played ? vary(.4, 30 + i) : 1), velocity * s.chords * vary(.06, 40 + i)));
       }
     }
     if (s.pad && step === 0) band.note("pad", chord, 14.8, time, s.pad);
@@ -226,9 +265,11 @@ export function createArrangement(info, score) {
       const event = lineAt(melody[s.bar % melody.length], step);
       if (event) {
         const note = s.octave ? up(event.note, s.octave * 12) : event.note;
-        const velocity = (s.lead ?? .75) * (step % 4 ? .87 : 1);
-        band.note(s.melodyPart ?? "lead", note, event.length * .91, time, velocity);
-        if (s.double) band.note("accent", up(note, -12), event.length * .8, time + .012, s.double);
+        const part = s.melodyPart ?? "lead";
+        const velocity = (s.lead ?? .75) * (step % 4 ? .87 : 1) * vary(.07, 4);
+        const start = time + late("lead", band.played(part), 5);
+        band.note(part, note, event.length * .91, start, velocity);
+        if (s.double) band.note("accent", up(note, -12), event.length * .8, start + .012, s.double);
       }
     }
     // An independently composed answering line, when present, takes the place
@@ -236,13 +277,14 @@ export function createArrangement(info, score) {
     const answer = score.answers?.[s.answer];
     if (answer) {
       const event = lineAt(answer[s.bar % answer.length], step);
-      if (event) band.note("accent", event.note, event.length * .85, time, s.accent ?? .45);
+      if (event) band.note("accent", event.note, event.length * .85, time + late("accent", band.played("accent"), 6), (s.accent ?? .45) * vary(.06, 7));
     } else if (s.arp) {
       const pattern = score.arps[s.arp];
       const degree = pattern[(s.bar * 16 + step) % pattern.length];
       if (degree !== null) {
         const note = up(chord[degree % chord.length], 12 * Math.floor(degree / chord.length));
-        band.note(s.arpPart ?? "accent", note, score.arpLength ?? 1.6, time, (s.accent ?? .4) * (step % 4 ? .82 : 1));
+        const part = s.arpPart ?? "accent";
+        band.note(part, note, score.arpLength ?? 1.6, time + late("accent", band.played(part), 6), (s.accent ?? .4) * (step % 4 ? .82 : 1) * vary(.06, 7));
       }
     }
   }));

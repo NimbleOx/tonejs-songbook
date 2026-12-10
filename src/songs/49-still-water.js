@@ -1,4 +1,4 @@
-import { createArrangement } from "../lib/arranged-song.js";
+import { createArrangement, loadArrangement } from "../lib/arranged-song.js";
 
 // Ambient in Ab major, no drums. Soft piano swells and a deep sine drone carry
 // a dreamy bell melody that drifts like light on water; the middle dips into
@@ -15,7 +15,7 @@ export const info = {
   ],
 };
 export const score = {
-  sound: { chords: "felt", lead: "glass", accent: "mallet", pad: "strings", bassWave: "sine", room: .85, echo: .45, chordEcho: .35, feedback: .3, delay: "8n." },
+  sound: { chords: "felt", lead: "vibes", accent: "mallet", pad: "strings", bassWave: "sine", room: .85, echo: .45, chordEcho: .35, feedback: .3, delay: "8n." },
   harmony: {
     // Ab major: I – vi – IV – ii, lush ninths that keep the surface glowing
     A: ["Ab2 C4 Eb4 G4 Bb4", "F2 Ab3 C4 Eb4 G4", "Db2 F3 Ab3 C4 Eb4", "Bb2 Db4 F4 Ab4 C5"],
@@ -62,4 +62,5 @@ export const score = {
     ripple: { bass: "r-------o-------", comp: "x.....o.........", chordLength: 7 },
   },
 };
+export const load = () => loadArrangement(score);
 export const createSong = () => createArrangement(info, score);

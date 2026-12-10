@@ -1,4 +1,4 @@
-import { createArrangement } from "../lib/arranged-song.js";
+import { createArrangement, loadArrangement } from "../lib/arranged-song.js";
 
 // Synthwave in D minor. A driving sawtooth bass and nostalgic analog chords
 // carry a soaring retro melody down a neon coast; the middle lifts into the
@@ -73,4 +73,5 @@ export const score = {
     air: { bass: "r---------------", comp: "x...............", chordLength: 13 },
   },
 };
+export const load = () => loadArrangement(score);
 export const createSong = () => createArrangement(info, score);

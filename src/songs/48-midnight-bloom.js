@@ -1,4 +1,4 @@
-import { createArrangement } from "../lib/arranged-song.js";
+import { createArrangement, loadArrangement } from "../lib/arranged-song.js";
 
 // Nocturnal deep house in F minor. A rolling sub-bass and a dreamy bell melody
 // open like a flower over a slow i–VI–III–VII turn, bloom into a full warm
@@ -17,7 +17,7 @@ export const info = {
   ],
 };
 export const score = {
-  sound: { chords: "electric", lead: "glass", accent: "mallet", pad: "strings", bassWave: "sawtooth", room: .62, echo: .4, chordEcho: .28, delay: "8n." },
+  sound: { chords: "electric", lead: "vibes", accent: "marimba", pad: "strings", bassWave: "sawtooth", room: .62, echo: .4, chordEcho: .28, delay: "8n." },
   harmony: {
     // F minor: i – VI – III – VII, each a lush ninth that keeps the night glowing
     A: ["F2 Ab3 C4 Eb4 G4", "Db2 F3 Ab3 C4 Eb4", "Ab2 C4 Eb4 G4 Bb4", "Eb2 Gb3 Bb3 Db4 F4"],
@@ -73,4 +73,5 @@ export const score = {
     },
   },
 };
+export const load = () => loadArrangement(score);
 export const createSong = () => createArrangement(info, score);
