@@ -15,7 +15,7 @@ export const info = {
   ],
 };
 export const score = {
-  sound: { chords: "felt", lead: "reed", accent: "glass", pad: "strings", bassWave: "sine", room: .85, echo: .4, chordEcho: .3, leadVolume: 5, delay: "8n." },
+  sound: { kit: true, chords: "felt", lead: "violin", accent: "glass", pad: "strings", bassWave: "sine", room: .85, echo: .4, chordEcho: .3, leadVolume: 1.2, delay: "8n." },
   harmony: {
     // Bb major: I – vi – IV – V – I – IV – vi – V, an open, hopeful turn
     A: ["Bb2 D3 F3 A3 C4", "G2 Bb3 D4 F4 A4", "Eb2 G3 Bb3 D4 F4", "F2 A3 C4 F4 A4",
