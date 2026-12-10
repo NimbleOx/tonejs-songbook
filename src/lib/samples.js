@@ -59,6 +59,32 @@ function buffersOf(name) {
 /** Which of `count` recordings (soft to loud) a velocity plays: the loudest needs about .6 of 2, .8 of 4. */
 const layerFor = (velocity, count) => Math.min(count - 1, Math.floor(Math.max(0, velocity) ** 1.3 * count));
 
+// Tone's stop() starts by cancelling any stop already scheduled, fade-out and all.
+// So stopping a note a second time, later, would put its end off, or bring it back
+// at full level if it had already faded (a choked hi-hat, a restruck piano note).
+// A note's stop only ever moves earlier.
+const stopsAt = new WeakMap(); // source → when it's been told to stop
+function stopBy(source, time) {
+  if (time >= (stopsAt.get(source) ?? Infinity)) return;
+  stopsAt.set(source, time);
+  source.stop(time);
+}
+
+/** The recording in a layer nearest to a note, preferring one above: { from, distance } in semitones. */
+function nearest(layer, midi) {
+  for (let step = 0; step <= 96; step++) {
+    if (layer.has(midi + step)) return { from: midi + step, distance: step };
+    if (layer.has(midi - step)) return { from: midi - step, distance: step };
+  }
+  return null;
+}
+
+// How many semitones of stretching one dynamic step away is worth. Stretching a
+// recording a long way sounds worse than playing one of the next dynamic (every
+// recording was levelled to the same loudness, so it's only the tone that changes):
+// a loud horn's highest recording is C4, its soft one's F5.
+const LAYER_COST = 2.5;
+
 /**
  * A recorded instrument that plays notes. It takes the same calls as a PolySynth
  * (triggerAttackRelease, triggerAttack, triggerRelease, releaseAll, volume), and
@@ -85,7 +111,7 @@ export function sampler(name, options = {}) {
  * Plays each note from the nearest recording, sped up or slowed down to pitch,
  * as Tone.Sampler does (it prefers a recording above the note: slowing one down
  * sounds more natural than speeding one up). With several dynamics, the velocity
- * picks which recordings.
+ * picks which recordings, unless another dynamic has one much nearer the note.
  */
 export class Sampled extends Tone.ToneAudioNode {
   name = "Sampled";
@@ -100,18 +126,28 @@ export class Sampled extends Tone.ToneAudioNode {
     this.sounding = new Map(); // midi → [sources]
   }
 
+  /** The recording a note plays: { layer, from }, or null if there are none. */
+  choose(midi, velocity) {
+    const own = layerFor(velocity, this.layers.length);
+    // The velocity's own dynamic first, so it wins a tie
+    const order = [...this.layers.keys()].sort((a, b) => Math.abs(a - own) - Math.abs(b - own));
+    let best = null;
+    for (const i of order) {
+      const found = nearest(this.layers[i], midi);
+      const cost = found && found.distance + LAYER_COST * Math.abs(i - own);
+      if (found && (!best || cost < best.cost)) best = { layer: this.layers[i], from: found.from, cost };
+    }
+    return best;
+  }
+
   /** Starts one note and returns its source. */
   start(note, time, velocity, bend) {
     const hz = Tone.Frequency(note).toFrequency();
     const exact = 69 + 12 * Math.log2(hz / 440);
     const midi = Math.round(exact);
-    const layer = this.layers[layerFor(velocity, this.layers.length)];
-    let from = null;
-    for (let step = 0; step <= 96 && from === null; step++) {
-      if (layer.has(midi + step)) from = midi + step;
-      else if (layer.has(midi - step)) from = midi - step;
-    }
-    if (from === null) return null;
+    const found = this.choose(midi, velocity);
+    if (!found) return null;
+    const { layer, from } = found;
     const rate = 2 ** ((exact - from) / 12);
     const source = new Tone.ToneBufferSource({
       context: this.context,
@@ -151,7 +187,8 @@ export class Sampled extends Tone.ToneAudioNode {
     const at = this.toSeconds(time);
     [notes].flat().forEach((note, i) => {
       const length = Array.isArray(duration) ? duration[Math.min(i, duration.length - 1)] : duration;
-      this.start(note, at, velocity, bend)?.stop(at + this.toSeconds(length));
+      const source = this.start(note, at, velocity, bend);
+      if (source) stopBy(source, at + this.toSeconds(length));
     });
     return this;
   }
@@ -160,14 +197,14 @@ export class Sampled extends Tone.ToneAudioNode {
     const at = this.toSeconds(time);
     for (const note of [notes].flat()) {
       const midi = Math.round(69 + 12 * Math.log2(Tone.Frequency(note).toFrequency() / 440));
-      for (const source of this.sounding.get(midi) ?? []) source.stop(at);
+      for (const source of this.sounding.get(midi) ?? []) stopBy(source, at);
     }
     return this;
   }
 
   releaseAll(time) {
     const at = this.toSeconds(time);
-    for (const list of this.sounding.values()) for (const source of list) source.stop(at);
+    for (const list of this.sounding.values()) for (const source of list) stopBy(source, at);
     return this;
   }
 
@@ -216,7 +253,7 @@ export class Kit extends Tone.ToneAudioNode {
     if (!sound) throw new Error(`No "${hit}" in this kit: it has ${Object.keys(this.hits).join(", ")}`);
     const start = this.toSeconds(time);
     for (const choked of this.choke[hit] ?? []) {
-      for (const { source, start: began } of this.playing.get(choked) ?? []) if (began <= start) source.stop(start);
+      for (const { source, start: began } of this.playing.get(choked) ?? []) if (began <= start) stopBy(source, start);
     }
     const takes = sound.layers[layerFor(velocity, sound.layers.length)];
     const buffer = takes[sound.turn++ % takes.length];
