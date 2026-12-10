@@ -41,8 +41,13 @@ const ready = new Set();
 /** Whether a model has finished loading */
 export const isLoaded = (name) => ready.has(name);
 
-const loadLibrary = () =>
-  (library ??= Promise.all([import("@magenta/music/esm/music_vae.js"), import("@tensorflow/tfjs")]));
+function loadLibrary() {
+  if (!library) {
+    library = Promise.all([import("@magenta/music/esm/music_vae.js"), import("@tensorflow/tfjs")]);
+    library.catch(() => (library = null)); // let a later click try again
+  }
+  return library;
+}
 
 /** Loads a model, once: the code, the checkpoint, and a first run to warm it up. */
 export function load(name) {

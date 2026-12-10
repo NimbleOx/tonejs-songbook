@@ -19,6 +19,8 @@
 //   riser   0-1, a noise sweep for builds;  gap  silence before a drop
 //   impact  a hit on a downbeat;  fade  the whole song's level (for the end)
 
+import { fillStart } from "./rules.js";
+
 const clamp = (x) => Math.min(1, Math.max(0, x));
 export const ramp = (from, to, p) => from + (to - from) * clamp(p);
 
@@ -175,7 +177,7 @@ export function songForm(options = {}) {
     ...options,
   };
   // A section's last bar gets the style's big fill, if it has one
-  const fillFor = ({ fill, lastBar, step }) => (lastBar && o.lastFill && step >= 8 ? o.lastFill : fill());
+  const fillFor = ({ fill, lastBar, step }) => (lastBar && o.lastFill && step >= fillStart(o.lastFill) ? o.lastFill : fill());
   return {
     // Chords first, the drums coming in muffled
     intro(c) {

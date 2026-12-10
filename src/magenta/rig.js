@@ -13,8 +13,11 @@ const sweep = ([lo, hi], x) => lo * (hi / lo) ** Math.min(1, Math.max(0, x));
 
 export const PART_BUSES = ["drums", "bass", "hook", "chords"];
 
-/** @param samples the style's sample sets, from loadStyleSamples() */
-export function createRig(style, samples = {}) {
+/**
+ * @param samples the style's sample sets, from loadStyleSamples()
+ * @param mutedParts the parts to build muted (silent from the start, with no fade)
+ */
+export function createRig(style, samples = {}, mutedParts = new Set()) {
   const sound = style.sound;
   const { add, dispose } = collector();
   const started = (node) => add(node).start();
@@ -27,19 +30,26 @@ export function createRig(style, samples = {}) {
   const trim = add(new Tone.Gain(sound.master?.trim ?? 0.8));
   const color = sound.master?.lowpass ? add(new Tone.Filter({ type: "lowpass", frequency: sound.master.lowpass, rolloff: -12 })) : null;
   master.chain(...[color, fade, trim].filter(Boolean), Tone.getDestination());
-  const bus = {};
-  const level = {};
-  const mute = {};
-  for (const part of [...PART_BUSES, "fx"]) {
-    level[part] = add(new Tone.Gain(1));
-    mute[part] = add(new Tone.Gain(1));
-    bus[part] = level[part];
-    level[part].chain(mute[part], master);
-  }
 
   // A room and an echo, darkened so they don't hiss
   const room = add(new Tone.Freeverb({ roomSize: sound.room.size, dampening: sound.room.dampening, wet: 1 }));
   room.chain(add(new Tone.Filter(4200, "lowpass")), add(new Tone.Gain(sound.room.level)), master);
+
+  const bus = {};
+  const level = {};
+  const mute = {};
+  // Each part reaches the room through its own gain, which mutes with the part
+  // (its sends are taken before its level, so they'd go on sounding otherwise)
+  const roomIn = {};
+  for (const part of [...PART_BUSES, "fx"]) {
+    const on = mutedParts.has(part) ? 0 : 1;
+    level[part] = add(new Tone.Gain(1));
+    mute[part] = add(new Tone.Gain(on));
+    bus[part] = level[part];
+    level[part].chain(mute[part], master);
+    roomIn[part] = add(new Tone.Gain(on));
+    roomIn[part].connect(room);
+  }
   const echo = add(new Tone.FeedbackDelay({ delayTime: sound.echo.time, feedback: sound.echo.feedback, wet: 1 }));
   echo.chain(add(new Tone.Filter(2200, "lowpass")), add(new Tone.Gain(0.3)), bus.hook);
   const send = (node, to, amount) => {
@@ -71,7 +81,7 @@ export function createRig(style, samples = {}) {
     clapOut,
     drums,
   );
-  send(clapOut, room, 0.35);
+  send(clapOut, roomIn.drums, 0.35);
 
   // The snare: noise, with a short pitched body for styles that play it on 2
   // and 4. Synthwave's goes through a gated reverb: a big room cut short.
@@ -86,7 +96,7 @@ export function createRig(style, samples = {}) {
       pitchDecay: 0.015, octaves: 1.5, envelope: { attack: 0.001, decay: 0.09, sustain: 0, release: 0.02 }, volume: sn.volume + 1,
     }).connect(snareOut))
     : null;
-  send(snareOut, room, 0.3);
+  send(snareOut, roomIn.drums, 0.3);
   let gate = null;
   if (sn.gated) {
     const big = add(new Tone.Freeverb({ roomSize: 0.93, dampening: 3200, wet: 1 }));
@@ -117,7 +127,7 @@ export function createRig(style, samples = {}) {
     pitchDecay: 0.05, octaves: t.octaves,
     envelope: { attack: 0.002, decay: t.decay, sustain: 0, release: 0.05 }, volume: t.volume,
   }).connect(drums));
-  send(tom, room, t.room ?? 0.4);
+  send(tom, roomIn.drums, t.room ?? 0.4);
 
   // The ride: a short wash of noise, or (for jazz, where it keeps time) a
   // metallic ping with a long, soft tail
@@ -129,7 +139,7 @@ export function createRig(style, samples = {}) {
       envelope: { attack: 0.001, decay: 1.6, release: 0.4 }, volume: rideSpec.volume,
     }));
     ride.chain(add(new Tone.Filter(5500, "lowpass")), drums);
-    send(ride, room, 0.25);
+    send(ride, roomIn.drums, 0.25);
   } else {
     ride = add(new Tone.NoiseSynth({
       noise: { type: "white" }, envelope: { attack: 0.002, decay: 0.38, sustain: 0, release: 0.1 }, volume: rideSpec.volume,
@@ -142,7 +152,7 @@ export function createRig(style, samples = {}) {
   // A recorded kit plays the drums it has a level for; the synths play the
   // rest. A recorded snare goes through the synth snare's effects (the gate).
   const kitOuts = { default: drums, ...(gate ? { snare: snareOut } : {}) };
-  const kit = sound.kit ? makeKit(sound.kit, samples, add, kitOuts, room) : null;
+  const kit = sound.kit ? makeKit(sound.kit, samples, add, kitOuts, roomIn.drums) : null;
 
   // The hit on a drop's downbeat: a dark wash of noise into the room (in rock, a crash)
   const im = { noise: "pink", decay: 1.4, volume: -22, lowpass: 3800, ...sound.impact };
@@ -151,7 +161,7 @@ export function createRig(style, samples = {}) {
   }));
   const impactOut = add(new Tone.Filter(im.lowpass, "lowpass"));
   impact.chain(impactOut, bus.fx);
-  send(impactOut, room, 0.6);
+  send(impactOut, roomIn.fx, 0.6);
 
   // ── Bass, through a filter the arrangement opens, ducked under the kick ──
   const bassDuck = add(new Tone.Gain(1));
@@ -166,20 +176,20 @@ export function createRig(style, samples = {}) {
   hookTone.chain(hookPan, bus.hook);
   const hook = sound.hook.samples ? sampled(sound.hook, samples, add, hookTone, 0.8) : makeHook(sound.hook, add, started, hookTone);
   const hookEcho = send(hookPan, echo, 0.45 * sound.hook.echo);
-  send(hookPan, room, sound.hook.room);
+  send(hookPan, roomIn.hook, sound.hook.room);
 
   // ── Chords ──
   const chordTone = add(new Tone.Filter({ type: "lowpass", frequency: sound.chords.range[1], Q: 0.5 }));
   chordTone.connect(bus.chords);
   const chords = sound.chords.samples ? sampled(sound.chords, samples, add, chordTone, 1.2) : makeChords(sound.chords, add, started, chordTone);
-  send(chordTone, room, sound.chords.room);
+  send(chordTone, roomIn.chords, sound.chords.room);
 
   // ── Riser: white noise through a bandpass that climbs (stopping at 3.5 kHz) ──
   const riserNoise = started(new Tone.Noise("white"));
   const riserTone = add(new Tone.Filter({ type: "bandpass", frequency: 300, Q: 1.1 }));
   const riserLevel = add(new Tone.Gain(0));
   riserNoise.chain(riserTone, add(new Tone.Filter(3800, "lowpass")), riserLevel, bus.fx);
-  send(riserLevel, room, 0.5);
+  send(riserLevel, roomIn.fx, 0.5);
 
   // Roots for the toms, set by the key
   let tomRoot = 45;
@@ -261,8 +271,10 @@ export function createRig(style, samples = {}) {
     },
 
     mute(part, muted, time = Tone.now()) {
-      mute[part].gain.cancelScheduledValues(time);
-      mute[part].gain.setTargetAtTime(muted ? 0 : 1, time, 0.02);
+      for (const gain of [mute[part].gain, roomIn[part].gain]) {
+        gain.cancelScheduledValues(time);
+        gain.setTargetAtTime(muted ? 0 : 1, time, 0.02);
+      }
     },
 
     /** Let go of everything that's sounding (for stopping and jumping). */

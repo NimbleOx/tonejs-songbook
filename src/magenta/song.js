@@ -17,7 +17,7 @@
 import { restingMix } from "./arrange.js";
 import { humanize, ideas, morph, variations } from "./models.js";
 import { random } from "./random.js";
-import { isDiminished, pickBest, shapeDrums } from "./rules.js";
+import { fillStart, isDiminished, pickBest, shapeDrums } from "./rules.js";
 
 export const PARTS = ["drums", "bass", "hook"];
 const MODEL = { drums: "drums", bass: "melody", hook: "melody" };
@@ -128,10 +128,11 @@ export function mixAt(song, bar, step) {
     lastBar: s.bar === s.bars - 1,
     mix: restingMix(s, p),
     varied: (part, theme) => (VARIED_LOOPS[part].includes(Math.floor(s.bar / 2) % 4) ? `${theme}2` : theme),
-    // A fill on the last beat of every 8 bars, the same each time the song plays
+    // A fill at the end of every 8 bars, the same each time the song plays
     fill: () => {
-      if (s.bar % 8 !== 7 || step < 12) return null;
-      return style.fills[(song.seed + Math.floor(bar / 8) * 7) % style.fills.length];
+      if (s.bar % 8 !== 7) return null;
+      const name = style.fills[(song.seed + Math.floor(bar / 8) * 7) % style.fills.length];
+      return step >= fillStart(name) ? name : null;
     },
   };
   style.arrange[s.type](c);

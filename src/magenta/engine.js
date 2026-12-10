@@ -39,6 +39,10 @@ export function createPlayer(firstRig, { onStep = () => {}, onEnd = () => {} } =
   let shapes = new Map(); // "hook:A2" → that pattern shaped by the rules, indexed by step
   let chords = [];
   let ended = false;
+  // Between start() and stop(). (The transport's own state says "stopped" until
+  // its start time, a moment after start(), and a jump in that moment was lost.)
+  let running = false;
+  let startTime = 0; // when this run's first step plays
   const lastHit = {}; // when each drum last played
 
   // A drum, never before its last hit: a synthesized drum can't go back in
@@ -161,6 +165,10 @@ export function createPlayer(firstRig, { onStep = () => {}, onEnd = () => {} } =
   }
 
   transport.scheduleRepeat((time) => {
+    // Tone stops the transport a lookahead ahead, so it can still hand over a
+    // step or two of a run after stop(), even after the next run has started:
+    // those would play, show their step, or end the song, in the new run
+    if (!running || time < startTime - 0.001) return;
     if (!song?.material) return;
     // (With swing, `time` is a little late for off-beats; the step is the same)
     const n = Math.floor(transport.getTicksAtTime(time) / ticksPerStep + 0.01);
@@ -187,7 +195,7 @@ export function createPlayer(firstRig, { onStep = () => {}, onEnd = () => {} } =
       return chords;
     },
     shaped,
-    isRunning: () => transport.state === "started",
+    isRunning: () => running,
 
     /** A new song (its plan now, its material when Magenta has written it). */
     load(next) {
@@ -221,13 +229,19 @@ export function createPlayer(firstRig, { onStep = () => {}, onEnd = () => {} } =
      */
     start(bar = 0) {
       ended = false;
+      running = true;
+      startTime = Tone.now() + 0.05;
       const ticks = bar * transport.PPQ * 4;
-      transport.start("+0.05", ticks > 0 ? `${ticks - 1}i` : 0);
+      transport.start(startTime, ticks > 0 ? `${ticks - 1}i` : 0);
     },
 
     stop() {
+      running = false;
       transport.stop();
       rig.silence();
+      // The steps (and the end) the transport has already handed to Draw, up to
+      // a lookahead ahead, would otherwise still arrive after a restart or a jump
+      Tone.getDraw().cancel(0);
     },
   };
 }

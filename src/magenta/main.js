@@ -118,7 +118,8 @@ const KEY_IDS = NOTE_NAMES.map((name) => name.replace("♯", "s").replace("♭",
 function readAddress() {
   const q = new URLSearchParams(location.search);
   const style = styleById(q.get("style"));
-  const seed = Math.floor(Number(q.get("song")));
+  // Song numbers are whole numbers JavaScript holds exactly (not 1e400, which is Infinity)
+  const seed = Math.min(Math.floor(Number(q.get("song"))), Number.MAX_SAFE_INTEGER);
   const [root, scale] = (q.get("key") ?? "").split("-");
   const bpm = Number(q.get("bpm"));
   const [slowest, fastest] = tempoRange(style);
@@ -126,7 +127,8 @@ function readAddress() {
   return {
     style,
     seed: seed > 0 ? seed : newSeed(),
-    key: KEY_IDS.includes(root) && SCALES[scale] ? { root: KEY_IDS.indexOf(root), scale } : null,
+    // (Object.hasOwn: "constructor" isn't a scale)
+    key: KEY_IDS.includes(root) && Object.hasOwn(SCALES, scale) ? { root: KEY_IDS.indexOf(root), scale } : null,
     bpm: bpm >= slowest && bpm <= fastest ? Math.round(bpm) : null,
     wildness: wildness >= 0.5 && wildness <= 1.5 ? Math.round(wildness * 10) / 10 : null,
   };
@@ -233,12 +235,18 @@ async function freshRig() {
     const size = kb < 1000 ? `${kb} KB` : `${(kb / 1000).toFixed(1)} MB`;
     setStatus(`Downloading the ${style.name.toLowerCase()} instruments (about ${size}, only the first time)…`);
   }
-  const samples = await loadStyleSamples(style);
+  let samples;
+  try {
+    samples = await loadStyleSamples(style);
+  } catch (error) {
+    // In place of "Downloading…", which would stay up otherwise
+    setStatus(`The ${style.name.toLowerCase()} instruments didn't download. Check your connection and press Play to try again.`);
+    throw error;
+  }
   if (downloading) setStatus("");
   rig?.retire();
-  rig = createRig(style, samples);
+  rig = createRig(style, samples, settings.muted);
   rig.style = style;
-  for (const id of settings.muted) rig.mute(id, true);
   if (player) {
     player.useRig(rig);
   } else {
@@ -366,10 +374,13 @@ function halt() {
   showPlaying(false);
 }
 
+// The bar playing (before the first step after a start or a jump, the one it started from)
+const playingBar = () => (shownStep >= 0 ? Math.floor(shownStep / 16) : cueBar);
+
 function stop() {
   if (!isPlaying()) return;
   // Play again starts where it stopped, from the top of that bar
-  cueBar = Math.max(0, Math.floor(shownStep / 16));
+  cueBar = playingBar();
   halt();
 }
 
@@ -391,7 +402,7 @@ async function seek(bar) {
 }
 
 function jumpSection(direction) {
-  const at = isPlaying() ? Math.floor(shownStep / 16) : cueBar;
+  const at = isPlaying() ? playingBar() : cueBar;
   const { index, bar } = sectionAt(song, at);
   // Back goes to the start of this section, or the one before if we're right at its start
   const target = direction < 0 && bar >= 2 ? index : index + direction;
@@ -803,9 +814,10 @@ document.addEventListener("keydown", (e) => {
 
 CARDS.forEach(makeCard);
 const start = readAddress();
-if (start.wildness !== null) {
-  ui.wildness.value = start.wildness;
-  ui.wildnessValue.textContent = start.wildness.toFixed(1);
-}
+// A link without a wildness is at 1, whatever the slider was left at (a
+// browser can put it back where it was before a reload)
+start.wildness ??= 1;
+ui.wildness.value = start.wildness;
+ui.wildnessValue.textContent = start.wildness.toFixed(1);
 loadSong(start);
 requestAnimationFrame(draw);

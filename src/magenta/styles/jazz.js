@@ -61,10 +61,19 @@ export default {
     for (const h of of("ride", "crash")) if (!RIDE.includes(h.step)) drop(h.step, "ride");
   },
   lines: {
-    // Swing eighths: a note on a 16th moves back onto the eighth before it
-    hook: (notes) =>
-      notes.map((n) => (n.step % 2 ? { ...n, step: n.step - 1, length: n.length + 1, source: "rule" } : n))
-        .map((n) => ({ ...n, velocity: n.step % 4 ? 0.7 : 0.8 })),
+    // Swing eighths: a note on a 16th moves back onto the eighth before it, or
+    // goes, if a note already starts there (a line plays one note at a time)
+    hook: (notes, { dropped }) => {
+      const starts = new Set(notes.filter((n) => n.step % 2 === 0).map((n) => n.step));
+      return notes.flatMap((n) => {
+        if (n.step % 2 === 0) return [n];
+        if (starts.has(n.step - 1)) {
+          dropped.push({ step: n.step, length: n.length, pitch: n.pitch });
+          return [];
+        }
+        return [{ ...n, step: n.step - 1, length: n.length + 1, source: "rule" }];
+      }).map((n) => ({ ...n, velocity: n.step % 4 ? 0.7 : 0.8 }));
+    },
   },
   scores: {
     // Some snare and kick for comping, not too busy

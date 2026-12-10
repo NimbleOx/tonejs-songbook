@@ -246,9 +246,9 @@ export function pickBest(part, patterns, style, unlike) {
 
 // ── Fills and rolls ──────────────────────────────────────────
 
-// The last beat of a phrase (steps 12-15 of its last bar). Each is a list of
-// [step, voice, velocity, tom pitch]. While one plays, the beat's usual hats,
-// claps and rims rest; the kick stays.
+// The end of a phrase: the last beat of its last bar (steps 12-15), or the last
+// two beats for the big tom fill. Each is a list of [step, voice, velocity, tom
+// pitch]. While one plays, the beat's usual hats, claps and rims rest; the kick stays.
 export const FILLS = {
   toms: [[12, "tom", 0.7, 2], [13, "tom", 0.6, 2], [14, "tom", 0.75, 1], [15, "tom", 0.85, 0]],
   bigToms: [[8, "tom", 0.7, 2], [10, "tom", 0.7, 2], [12, "tom", 0.75, 1], [13, "tom", 0.7, 1], [14, "tom", 0.85, 0], [15, "tom", 0.9, 0]],
@@ -256,6 +256,9 @@ export const FILLS = {
   claps: [[12, "clap", 0.9], [14, "clap", 0.6], [15, "clap", 0.8]],
   space: [[14, "open", 0.8]], // just an open hat, and room to breathe
 };
+
+/** The step a fill takes over the bar from: the last beat, or its first hit if that's sooner */
+export const fillStart = (name) => Math.min(12, ...FILLS[name].map(([step]) => step));
 
 /** A roll for builds: 1 plays quarters, 2 eighths, 3 sixteenths. */
 export function rollHit(density, step) {
