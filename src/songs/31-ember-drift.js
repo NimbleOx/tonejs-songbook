@@ -31,12 +31,16 @@
 //   152  Outro      the piano alone (the pad fading under it), and a rolled
 //                   C#m9 at 164 that rings out while the fire crackles on
 //
+//  The piano is a recording (see src/lib/samples.js); the rest is
+//  synthesized.
+//
 //  Like Gravity Well, one conductor (at the bottom) runs on every 16th
 //  note and works everything out from the bar and step, so you can jump
 //  to any section. Slow changes are automation lanes (see AUTOMATION).
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { automation, collector, everyStep, hit, lineAt, sectionAt, steps } from "../lib/music.js";
+import { loadSamples, sampler } from "../lib/samples.js";
 
 export const info = {
   title: "Ember Drift",
@@ -440,6 +444,12 @@ function chordBars(bar) {
 
 const isLastBar = (section) => section.bar === section.bars - 1;
 
+// The recordings the song plays; the player loads them before it starts.
+export const load = () => loadSamples("piano");
+
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+const VOLUME = { piano: -7 };
+
 export function createSong() {
   const { add, dispose } = collector();
   let first = true; // the first 16th of this playback (held sounds start here)
@@ -649,26 +659,12 @@ export function createSong() {
     pad.triggerAttackRelease(chordAt(bar).pad, steps(16 * chordBars(bar)) - 0.05, time, velocity);
   }
 
-  // ── Piano: soft FM (the brightness fades fast, like felt hammers),
-  //    with plenty of reverb and a little echo for air ───────────
+  // ── Piano: a felt piano (played softly, darkened), with plenty of
+  //    reverb and a little echo for air ───────────────────────────
   const pianoTone = add(new Tone.Filter({ type: "lowpass", frequency: 3800, rolloff: -12 }).connect(mix));
   pianoTone.connect(reverbSend(0.4));
   pianoTone.connect(echoSend(0.16));
-  const piano = add(
-    new Tone.PolySynth({
-      voice: Tone.FMSynth,
-      maxPolyphony: 32,
-      options: {
-        harmonicity: 1,
-        modulationIndex: 2.2,
-        oscillator: { type: "sine" },
-        modulation: { type: "sine" },
-        envelope: { attack: 0.004, decay: 4.5, sustain: 0, release: 1.6 },
-        modulationEnvelope: { attack: 0.003, decay: 0.6, sustain: 0.2, release: 1.2 },
-      },
-      volume: -12,
-    }),
-  );
+  const piano = add(sampler("piano", { release: 1.6, volume: VOLUME.piano }));
   piano.connect(pianoTone);
 
   // The motif in the right hand; the left hand strikes root and fifth
