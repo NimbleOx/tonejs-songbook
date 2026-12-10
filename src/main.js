@@ -1,0 +1,589 @@
+// The player: song list, transport, sections and display.
+// The music lives in src/songs/; this file only plays it.
+import * as Tone from "tone";
+import { songs as initialSongs } from "./library.js";
+import { sectionAt } from "./lib/music.js";
+import { TAG_GROUPS, byTagOrder } from "./tags.js";
+import "./style.css";
+
+const $ = (id) => document.getElementById(id);
+const ui = {
+  tags: $("tags"),
+  list: $("song-list"),
+  search: $("search"),
+  count: $("song-count"),
+  noMatch: $("no-match"),
+  clearFilters: $("clear-filters"),
+  player: $("player"),
+  kicker: $("kicker"),
+  prev: $("prev-song"),
+  next: $("next-song"),
+  songTags: $("song-tags"),
+  title: $("title"),
+  description: $("description"),
+  spectrum: $("spectrum"),
+  sections: $("sections"),
+  play: $("play"),
+  time: $("time"),
+  position: $("position"),
+  tempo: $("tempo"),
+  tempoValue: $("tempo-value"),
+  volume: $("volume"),
+  steps: [...Array(16)].map((_, i) => {
+    const el = document.createElement("span");
+    if (i % 4 === 0) el.classList.add("beat");
+    $("steps").append(el);
+    return el;
+  }),
+};
+
+let songs = initialSongs;
+let current = songs.find((s) => s.id === location.hash.slice(1)) ?? songs[0];
+let disposeSong = null;
+// The song list shows only songs with all of these tags that match the search.
+// Both live in the URL (?tags=chill,jazzy&q=piano), so a filtered list can be bookmarked.
+const params = new URLSearchParams(location.search);
+let activeTags = new Set((params.get("tags") ?? params.get("tag") ?? "").split(",").filter(Boolean));
+let query = params.get("q") ?? "";
+let cueBar = 0; // where Play starts from, and where Stop returns to
+let needsRebuild = false; // the song played to its end, so its automation sits at the end
+let shownStep = 0; // last 16th note shown on screen
+let audio = null; // created on the first click: browsers block sound until then
+
+const transport = () => Tone.getTransport();
+const isPlaying = () => audio !== null && transport().state === "started";
+
+// ── Formatting ──────────────────────────────────────────────
+
+const clock = (seconds) => {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+const bpmOf = (song) => (audio && song === current ? transport().bpm.value : song.info.bpm);
+const secondsFor = (sixteenths, bpm) => (sixteenths * 15) / bpm;
+
+// ── Rendering ───────────────────────────────────────────────
+
+const tagsOf = (song) => song.info.tags ?? [];
+// The number in front of the file name (14-velvet-hour.js → 14), if it has one
+const numberOf = (song) => song.path.match(/\/(\d+)-[^/]*$/)?.[1] ?? "";
+const lengthOf = (song) => {
+  const { bpm, length } = song.info;
+  return length ? clock(secondsFor(length * 16, bpm)) : "loop";
+};
+
+// ── Filtering ───────────────────────────────────────────────
+
+// Lower case without accents, so "bandoneon" finds "bandoneón"
+const fold = (text) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+const searchTextOf = (song) => {
+  const { title, style = "", description = "" } = song.info;
+  return fold([numberOf(song), title, style, description, ...tagsOf(song)].join(" "));
+};
+
+// Does a song have all these tags, and every word of the search somewhere in it?
+function matches(song, tags, words) {
+  const own = tagsOf(song);
+  for (const tag of tags) if (!own.includes(tag)) return false;
+  if (words.length === 0) return true;
+  const text = searchTextOf(song);
+  return words.every((word) => text.includes(word));
+}
+
+const searchWords = () => fold(query).split(/\s+/).filter(Boolean);
+const shownSongs = () => songs.filter((song) => matches(song, activeTags, searchWords()));
+const isFiltered = () => activeTags.size > 0 || searchWords().length > 0;
+
+function saveFilters() {
+  const url = new URL(location.href);
+  url.searchParams.delete("tag"); // the old single-tag form
+  if (activeTags.size) url.searchParams.set("tags", [...activeTags].sort(byTagOrder).join(","));
+  else url.searchParams.delete("tags");
+  if (query.trim()) url.searchParams.set("q", query.trim());
+  else url.searchParams.delete("q");
+  history.replaceState(null, "", url.href.replaceAll("%2C", ",")); // ?tags=chill,jazzy reads better
+}
+
+function setFilters({ tags = activeTags, search = query } = {}) {
+  activeTags = new Set(tags);
+  query = search;
+  if (ui.search.value !== query) ui.search.value = query;
+  saveFilters();
+  renderLibrary();
+  renderSongTags();
+}
+
+function toggleTag(tag) {
+  const tags = new Set(activeTags);
+  if (tags.has(tag)) tags.delete(tag);
+  else tags.add(tag);
+  setFilters({ tags });
+}
+
+// ── Song list ───────────────────────────────────────────────
+
+// A tag button. In the filters it shows how many songs you'd see if you pressed it,
+// and is greyed out when that's none.
+function tagButton(tag, { count, onClick } = {}) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "tag";
+  button.setAttribute("aria-pressed", String(activeTags.has(tag)));
+  button.append(tag);
+  if (count !== undefined) {
+    const number = document.createElement("span");
+    number.className = "tag-count";
+    number.textContent = count;
+    button.append(number);
+    button.disabled = count === 0 && !activeTags.has(tag);
+  }
+  button.addEventListener("click", onClick ?? (() => toggleTag(tag)));
+  return button;
+}
+
+function renderTagFilters() {
+  const used = new Set(songs.flatMap(tagsOf));
+  for (const tag of activeTags) if (!used.has(tag)) activeTags.delete(tag); // a tag no song has any more
+  const listed = new Set(TAG_GROUPS.flatMap((group) => group.tags));
+  const other = [...used].filter((tag) => !listed.has(tag)).sort();
+  const groups = [...TAG_GROUPS, { name: "other", tags: other }]
+    .map(({ name, tags }) => ({ name, tags: tags.filter((tag) => used.has(tag)) }))
+    .filter((group) => group.tags.length > 0);
+
+  // How many songs each tag would show, together with the tags already pressed and the search
+  const words = searchWords();
+  const countWith = (tag) =>
+    songs.filter((song) => matches(song, new Set([...activeTags, tag]), words)).length;
+
+  ui.tags.hidden = used.size === 0;
+  ui.tags.replaceChildren(
+    ...groups.map(({ name, tags }) => {
+      const row = document.createElement("div");
+      row.className = "tag-group";
+      row.setAttribute("role", "group");
+      row.setAttribute("aria-label", name);
+      const label = document.createElement("span");
+      label.className = "tag-group-name";
+      label.textContent = name;
+      row.append(label, ...tags.map((tag) => tagButton(tag, { count: countWith(tag) })));
+      return row;
+    }),
+  );
+}
+
+function songCard(song) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "song" + (song.id === current?.id ? " active" : "");
+  if (song.id === current?.id) button.setAttribute("aria-current", "true");
+  const number = document.createElement("span");
+  number.className = "song-number";
+  number.textContent = numberOf(song);
+  const title = document.createElement("span");
+  title.className = "song-title";
+  title.textContent = song.info.title;
+  const eq = document.createElement("span");
+  eq.className = "eq";
+  eq.setAttribute("aria-hidden", "true");
+  eq.append(...[0, 1, 2].map(() => document.createElement("i")));
+  const meta = document.createElement("span");
+  meta.className = "song-meta";
+  meta.textContent = [song.info.style, lengthOf(song)].filter(Boolean).join(" · ");
+  button.title = `${song.info.title}: ${[song.info.style, `${song.info.bpm} bpm`, lengthOf(song), ...tagsOf(song)].filter(Boolean).join(" · ")}`;
+  button.append(number, title, eq, meta);
+  button.addEventListener("click", () => pickSong(song));
+  const li = document.createElement("li");
+  li.append(button);
+  return li;
+}
+
+function renderLibrary() {
+  renderTagFilters();
+  const shown = shownSongs();
+  ui.list.replaceChildren(...shown.map(songCard));
+  ui.noMatch.hidden = shown.length > 0;
+  ui.count.replaceChildren(isFiltered() ? `${shown.length} of ${songs.length}` : `${songs.length}`);
+  if (isFiltered()) {
+    const clear = document.createElement("button");
+    clear.type = "button";
+    clear.className = "link";
+    clear.textContent = "clear";
+    clear.addEventListener("click", () => setFilters({ tags: [], search: "" }));
+    ui.count.append(" · ", clear);
+  }
+}
+
+// Clicking a song in the list plays it. If the player has scrolled out of sight,
+// bring it back so you can see what's playing.
+function pickSong(song) {
+  selectSong(song.id, { autoplay: true });
+  if (ui.player.querySelector(".transport").getBoundingClientRect().bottom < 0) {
+    ui.player.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+// Previous or next song in the list as it's filtered (all songs if nothing matches).
+// Keeps playing if it was playing.
+function stepSong(direction) {
+  const list = shownSongs().length ? shownSongs() : songs;
+  const i = list.findIndex((song) => song.id === current.id);
+  const target = i === -1
+    ? list[direction > 0 ? 0 : list.length - 1]
+    : list[(i + direction + list.length) % list.length];
+  if (target && target.id !== current.id) selectSong(target.id, { autoplay: isPlaying() });
+}
+
+function renderSong() {
+  const { info } = current;
+  document.title = `${info.title} · Tone.js Songbook`;
+  ui.kicker.textContent = [numberOf(current) && `No. ${numberOf(current)}`, info.style].filter(Boolean).join(" · ");
+  ui.title.textContent = info.title;
+  ui.description.textContent = info.description ?? "";
+  renderSongTags();
+  showTempo(bpmOf(current));
+
+  ui.sections.replaceChildren();
+  ui.sections.classList.toggle("loop", !info.length);
+  if (info.length) {
+    const sections = info.sections ?? [{ name: "", start: 0 }];
+    // Each box sits at its exact share of the song, so the playhead crosses into
+    // a section at the moment it starts. The gap comes off the end of each box.
+    const percent = (bar) => (bar / info.length) * 100;
+    sections.forEach((section, i) => {
+      const end = sections[i + 1]?.start ?? info.length;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.style.left = `${percent(section.start)}%`;
+      button.style.width = i === sections.length - 1
+        ? `${percent(end - section.start)}%`
+        : `calc(${percent(end - section.start)}% - 3px)`;
+      button.textContent = section.name;
+      button.title = `${section.name}: bar ${section.start + 1}`;
+      button.addEventListener("click", () => seek(section.start));
+      ui.sections.append(button);
+    });
+    const playhead = document.createElement("div");
+    playhead.className = "playhead";
+    ui.sections.append(playhead);
+  } else {
+    ui.sections.textContent = "Loops until you stop it";
+  }
+  showPosition(cueBar * 16, { lit: false });
+}
+
+// The current song's tags, under its description. Clicking one shows the songs
+// with that tag (and only that tag) in the list below.
+function renderSongTags() {
+  ui.songTags.replaceChildren(
+    ...[...tagsOf(current)].sort(byTagOrder).map((tag) =>
+      tagButton(tag, {
+        onClick: () => {
+          const only = activeTags.size === 1 && activeTags.has(tag);
+          setFilters({ tags: only ? [] : [tag], search: "" });
+          if (!only) ui.list.closest(".library").scrollIntoView({ behavior: "smooth", block: "start" });
+        },
+      }),
+    ),
+  );
+}
+
+function showTempo(bpm) {
+  ui.tempo.value = bpm;
+  ui.tempoValue.textContent = Math.round(bpm);
+}
+
+function showPosition(n, { lit = true } = {}) {
+  shownStep = n;
+  const { info } = current;
+  const bar = Math.floor(n / 16);
+  ui.steps.forEach((el, i) => el.classList.toggle("on", lit && i === n % 16));
+
+  const bpm = bpmOf(current);
+  const section = info.sections ? `${sectionAt(info, bar).name} · ` : "";
+  ui.position.textContent = `${section}bar ${bar + 1}${info.length ? ` of ${info.length}` : ""}`;
+  ui.time.textContent = info.length
+    ? `${clock(secondsFor(n, bpm))} / ${clock(secondsFor(info.length * 16, bpm))}`
+    : clock(secondsFor(n, bpm));
+
+  if (info.length) {
+    const active = info.sections ? sectionAt(info, bar).index : 0;
+    [...ui.sections.querySelectorAll("button")].forEach((el, i) =>
+      el.classList.toggle("active", i === active),
+    );
+    ui.sections.querySelector(".playhead").style.left = `${Math.min(100, (n / (info.length * 16)) * 100)}%`;
+  }
+}
+
+// ── Audio ───────────────────────────────────────────────────
+
+async function ensureAudio() {
+  if (audio) return;
+  await Tone.start();
+  // Master chain: a fader (for quick fades when stopping or jumping) and a
+  // limiter so loud songs don't clip. (Tone.Limiter lets go after only 10 ms,
+  // which lets bass peaks straight through, so this is a compressor set up as
+  // a proper limiter instead.)
+  const fader = new Tone.Gain(1);
+  const limiter = new Tone.Compressor({ threshold: -2, ratio: 20, knee: 0, attack: 0.002, release: 0.15 });
+  Tone.getDestination().chain(fader, limiter);
+  Tone.getDestination().volume.value = volumeDb();
+  const fft = new Tone.FFT({ size: 4096, smoothing: 0.8 });
+  Tone.getDestination().connect(fft);
+
+  transport().scheduleRepeat(onStep, "16n");
+  audio = { fader, fft };
+  applySettings(current.info);
+  buildSong();
+  requestAnimationFrame(drawSpectrum);
+}
+
+function applySettings(info) {
+  transport().bpm.value = info.bpm;
+  transport().swing = info.swing ?? 0;
+  transport().swingSubdivision = "16n";
+  showTempo(info.bpm);
+}
+
+function buildSong() {
+  disposeSong?.();
+  disposeSong = current.createSong();
+  needsRebuild = false;
+}
+
+// Fade out, throw away everything that is still ringing, and build a fresh copy.
+function rebuild() {
+  const gain = audio.fader.gain;
+  gain.cancelScheduledValues(Tone.now());
+  gain.rampTo(0, 0.03);
+  return new Promise((resolve) =>
+    setTimeout(() => {
+      buildSong();
+      gain.cancelScheduledValues(Tone.now());
+      gain.setValueAtTime(1, Tone.now());
+      resolve();
+    }, 50),
+  );
+}
+
+// Runs on every 16th note while playing.
+function onStep(time) {
+  const n = Math.floor(transport().getTicksAtTime(time) / (transport().PPQ / 4) + 0.01);
+  const { length } = current.info;
+  Tone.getDraw().schedule(() => {
+    if (!isPlaying()) return;
+    if (length && n >= length * 16) finish();
+    else showPosition(n);
+  }, time);
+}
+
+// ── Transport ───────────────────────────────────────────────
+
+// Start playing from the beginning of a bar. Tone sometimes skips an event that
+// falls exactly on the start position (floating-point rounding: at 174 bpm it
+// happens at bar 28, for example), which would lose a section's downbeat. Starting
+// one tick early (about 3 ms) means the bar's first 16th always plays.
+function startAt(bar) {
+  const ticks = bar * transport().PPQ * 4;
+  transport().start("+0.05", ticks > 0 ? `${ticks - 1}i` : 0);
+}
+
+// The Play button's label, and the little equalizer on the playing song's card
+function showPlaying(playing) {
+  ui.play.textContent = playing ? "Stop" : "Play";
+  document.body.classList.toggle("playing", playing);
+}
+
+async function play() {
+  await ensureAudio();
+  if (isPlaying()) return;
+  // After a song has played to its end, its fades and filters sit where the end left
+  // them (some songs fade to near silence), so start again from a fresh copy.
+  if (needsRebuild) await rebuild();
+  startAt(cueBar);
+  showPlaying(true);
+}
+
+async function stop() {
+  if (!isPlaying()) return;
+  transport().stop();
+  showPlaying(false);
+  showPosition(cueBar * 16, { lit: false });
+  await rebuild();
+}
+
+// The song reached its end: stop and let the last notes ring out.
+function finish() {
+  transport().stop();
+  needsRebuild = true; // but not now: let the last notes ring out
+  cueBar = 0;
+  showPlaying(false);
+  showPosition(0, { lit: false });
+}
+
+async function seek(bar) {
+  const { length } = current.info;
+  cueBar = Math.max(0, Math.min(bar, (length ?? Infinity) - 1));
+  if (isPlaying()) {
+    transport().stop();
+    await rebuild();
+    startAt(cueBar);
+  } else {
+    showPosition(cueBar * 16, { lit: false });
+  }
+}
+
+function jumpSection(direction) {
+  const { info } = current;
+  if (!info.sections) return;
+  const { index } = sectionAt(info, Math.floor(shownStep / 16));
+  const target = info.sections[index + direction];
+  if (target) seek(target.start);
+}
+
+async function selectSong(id, { autoplay = false } = {}) {
+  const wasPlaying = isPlaying();
+  if (wasPlaying) transport().stop();
+  current = songs.find((s) => s.id === id) ?? songs[0];
+  cueBar = 0;
+  history.replaceState(null, "", `#${current.id}`);
+  renderLibrary();
+  renderSong();
+  showPlaying(false);
+  if (audio) {
+    applySettings(current.info);
+    await rebuild();
+  }
+  if (autoplay) await play();
+}
+
+// ── Spectrum ────────────────────────────────────────────────
+
+const BANDS = 64;
+const levels = new Float32Array(BANDS);
+
+function drawSpectrum() {
+  requestAnimationFrame(drawSpectrum);
+  const canvas = ui.spectrum;
+  const ctx = canvas.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const { fft } = audio;
+  const values = fft.getValue();
+  const hzPerBin = fft.getFrequencyOfIndex(1);
+  const lo = Math.log(25);
+  const hi = Math.log(16000);
+  const gap = 2;
+  const barWidth = w / BANDS - gap;
+
+  for (let i = 0; i < BANDS; i++) {
+    // Bands are spaced evenly on a log scale, like a piano keyboard.
+    const f0 = Math.exp(lo + ((hi - lo) * i) / BANDS);
+    const f1 = Math.exp(lo + ((hi - lo) * (i + 1)) / BANDS);
+    let db = -Infinity;
+    const first = Math.floor(f0 / hzPerBin);
+    const last = Math.max(first, Math.floor(f1 / hzPerBin));
+    for (let b = first; b <= last && b < values.length; b++) db = Math.max(db, values[b]);
+    const target = Math.min(1, Math.max(0, (db + 85) / 75));
+    levels[i] = Math.max(target, levels[i] * 0.9);
+
+    const barHeight = Math.max(2, levels[i] * h);
+    ctx.fillStyle = `hsl(${28 - i * 0.35} 85% ${52 + levels[i] * 12}% / ${0.35 + levels[i] * 0.65})`;
+    ctx.fillRect(i * (barWidth + gap) + gap / 2, h - barHeight, barWidth, barHeight);
+  }
+}
+
+// ── Controls ────────────────────────────────────────────────
+
+const volumeDb = () => Tone.gainToDb((Number(ui.volume.value) / 100) ** 2);
+
+ui.play.addEventListener("click", () => (isPlaying() ? stop() : play()));
+
+ui.tempo.addEventListener("input", () => {
+  ui.tempoValue.textContent = ui.tempo.value;
+  if (audio) transport().bpm.rampTo(Number(ui.tempo.value), 0.1);
+  if (!isPlaying()) showPosition(cueBar * 16, { lit: false });
+});
+
+ui.volume.addEventListener("input", () => {
+  if (audio) Tone.getDestination().volume.rampTo(volumeDb(), 0.05);
+});
+
+ui.prev.addEventListener("click", () => stepSong(-1));
+ui.next.addEventListener("click", () => stepSong(1));
+
+ui.search.value = query;
+ui.search.addEventListener("input", () => setFilters({ search: ui.search.value }));
+ui.search.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    if (ui.search.value) setFilters({ search: "" });
+    else ui.search.blur();
+  } else if (e.key === "Enter") {
+    // Enter plays the first match
+    const [first] = shownSongs();
+    if (first) {
+      ui.search.blur();
+      pickSong(first);
+    }
+  }
+});
+ui.clearFilters.addEventListener("click", () => setFilters({ tags: [], search: "" }));
+
+document.addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return; // leave the browser's shortcuts alone
+  if (e.target.matches("input[type=search], input[type=text], textarea")) return; // typing
+  const onSlider = e.target.matches("input[type=range]");
+  if (e.code === "Space") {
+    // preventDefault also stops a focused button from being "clicked" by the space bar
+    e.preventDefault();
+    isPlaying() ? stop() : play();
+  } else if (e.key === "/") {
+    e.preventDefault();
+    ui.search.focus();
+    ui.search.select();
+  } else if (e.code === "ArrowRight" && !onSlider) {
+    e.shiftKey ? stepSong(1) : jumpSection(1);
+  } else if (e.code === "ArrowLeft" && !onSlider) {
+    e.shiftKey ? stepSong(-1) : jumpSection(-1);
+  }
+});
+
+// ── Start ───────────────────────────────────────────────────
+
+if (current) {
+  renderLibrary();
+  renderSong();
+} else {
+  ui.title.textContent = "No songs yet";
+  ui.description.textContent = "Add a file to src/songs/ to get started.";
+}
+
+// Save a song file and the new version takes over without stopping playback.
+if (import.meta.hot) {
+  import.meta.hot.accept("./library.js", (mod) => {
+    if (!mod) return;
+    const previous = current;
+    songs = mod.songs;
+    const updated = songs.find((s) => s.id === previous?.id);
+    if (!updated) {
+      if (songs.length) selectSong(songs[0].id);
+      return;
+    }
+    current = updated;
+    renderLibrary();
+    if (updated.module === previous.module) return; // a different song changed
+    renderSong();
+    if (!audio) return;
+    if (updated.info.bpm !== previous.info.bpm || updated.info.swing !== previous.info.swing) {
+      applySettings(updated.info);
+    }
+    rebuild();
+  });
+}

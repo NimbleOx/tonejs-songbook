@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tone.js Songbook</title>
+  </head>
+  <body>
+    <div class="app">
+      <p class="brand">Tone.js Songbook</p>
+
+      <main class="player" id="player">
+        <header>
+          <p id="kicker" class="kicker"></p>
+          <h1 id="title"></h1>
+          <p id="description"></p>
+          <div id="song-tags" class="tags"></div>
+        </header>
+
+        <canvas id="spectrum" aria-hidden="true"></canvas>
+
+        <div id="sections"></div>
+
+        <div class="transport">
+          <div class="buttons">
+            <button id="prev-song" class="skip" type="button" aria-label="Previous song" title="Previous song (Shift ←)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM19 5v14L9 12z" /></svg>
+            </button>
+            <button id="play" type="button">Play</button>
+            <button id="next-song" class="skip" type="button" aria-label="Next song" title="Next song (Shift →)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM5 5v14l10-7z" /></svg>
+            </button>
+          </div>
+          <div class="readout">
+            <span id="time">0:00</span>
+            <span id="position"></span>
+          </div>
+        </div>
+
+        <div id="steps" aria-hidden="true"></div>
+
+        <div class="controls">
+          <label>
+            Tempo <input id="tempo" type="range" min="50" max="200" step="1" />
+            <span id="tempo-value"></span> bpm
+          </label>
+          <label>
+            Volume <input id="volume" type="range" min="0" max="100" value="80" />
+          </label>
+        </div>
+
+        <p class="hint">
+          Space plays and stops · ← → jump between sections · Shift ← → change song ·
+          / searches · Stop returns to where you started · Save a song file to hear your changes live
+        </p>
+      </main>
+
+      <section class="library" aria-labelledby="songs-heading">
+        <div class="library-head">
+          <h2 id="songs-heading">Songs</h2>
+          <p id="song-count" aria-live="polite"></p>
+          <input
+            id="search"
+            type="search"
+            placeholder="Search titles, styles, moods…"
+            aria-label="Search songs"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+        <div id="tags" class="tag-groups" role="group" aria-label="Filter by tag"></div>
+        <ol id="song-list"></ol>
+        <p id="no-match" class="empty" hidden>
+          No songs match. <button id="clear-filters" class="link" type="button">Show all songs</button>
+        </p>
+        <p class="hint">Add a file to <code>src/songs/</code> and it appears here.</p>
+      </section>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
