@@ -83,6 +83,14 @@ The player sits at the top of the page, with every song in a grid below it.
   in the list as it's filtered. If a song is playing, the next one plays too.
 - Stop returns to where you last started, so you can loop over the part you're working on.
 - The tempo slider changes the speed live. Picking a song resets it to the song's tempo.
+- The picture above the sections has four looks; pick one with the buttons in its corner,
+  or press V (Shift V goes back). The page remembers your choice.
+  - **Bars**: the spectrum, low notes on the left.
+  - **Scope**: the waveform itself, like an oscilloscope, with a fading trail.
+  - **Waterfall**: the spectrum scrolling past over about 15 seconds, bass at the bottom,
+    with each section labelled where it starts. Good for seeing a song's shape.
+  - **Halo**: a ring of the spectrum (bass at the bottom, treble at the top) that swells
+    with the bass and throws off sparks on the beat.
 
 Finding a song:
 
@@ -132,7 +140,8 @@ The list lives in `src/tags.js`. A tag that isn't in it still works; it shows up
 - `src/lib/music.js`: helpers for songs (drum and note grids, sections, cleanup).
 - `src/library.js`: finds the song files.
 - `src/tags.js`: the tags, in groups.
-- `src/main.js`: the player (song list, transport, sections, spectrum, live reload).
+- `src/main.js`: the player (song list, transport, sections, live reload).
+- `src/visualizers.js`: the pictures above the transport (Bars, Scope, Waterfall, Halo).
 - `index.html` and `src/style.css`: the page.
 
 ## Two ways to write a song

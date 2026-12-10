@@ -148,12 +148,54 @@ code {
   margin: 0 0 22px;
 }
 
-#spectrum {
+.visual {
+  position: relative;
+}
+
+#visualizer {
   display: block;
   width: 100%;
   height: 170px;
   background: #15161c;
   border-radius: 12px;
+}
+
+/* Bars · Scope · Waterfall · Halo, tucked into the picture's top-right corner */
+.visualizer-picker {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgb(18 19 24 / 0.7);
+  backdrop-filter: blur(6px);
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+
+.visual:hover .visualizer-picker,
+.visualizer-picker:focus-within {
+  opacity: 1;
+}
+
+.visualizer-picker button {
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.6875rem;
+}
+
+.visualizer-picker button:hover {
+  color: var(--text);
+}
+
+.visualizer-picker button[aria-pressed="true"] {
+  background: var(--raised);
+  color: var(--text);
 }
 
 #sections {
@@ -589,8 +631,18 @@ code {
     font-size: 1.75rem;
   }
 
-  #spectrum {
+  #visualizer {
     height: 120px;
+  }
+
+  /* Too little room to sit on top of the picture: put the buttons under it */
+  .visualizer-picker {
+    position: static;
+    width: fit-content;
+    margin: 8px auto 0;
+    opacity: 1;
+    background: transparent;
+    backdrop-filter: none;
   }
 
   #search {

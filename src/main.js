@@ -4,6 +4,7 @@ import * as Tone from "tone";
 import { songs as initialSongs } from "./library.js";
 import { sectionAt } from "./lib/music.js";
 import { TAG_GROUPS, byTagOrder } from "./tags.js";
+import { VISUALIZERS, createVisuals } from "./visualizers.js";
 import "./style.css";
 
 const $ = (id) => document.getElementById(id);
@@ -21,7 +22,8 @@ const ui = {
   songTags: $("song-tags"),
   title: $("title"),
   description: $("description"),
-  spectrum: $("spectrum"),
+  visualizer: $("visualizer"),
+  visualizerPicker: $("visualizer-picker"),
   sections: $("sections"),
   play: $("play"),
   time: $("time"),
@@ -48,6 +50,8 @@ let query = params.get("q") ?? "";
 let cueBar = 0; // where Play starts from, and where Stop returns to
 let needsRebuild = false; // the song played to its end, so its automation sits at the end
 let shownStep = 0; // last 16th note shown on screen
+let markedSong = null; // the song and section the visualizer last marked
+let markedSection = null;
 let audio = null; // created on the first click: browsers block sound until then
 
 const transport = () => Tone.getTransport();
@@ -301,6 +305,7 @@ function showPosition(n, { lit = true } = {}) {
   const bpm = bpmOf(current);
   const section = info.sections ? `${sectionAt(info, bar).name} · ` : "";
   ui.position.textContent = `${section}bar ${bar + 1}${info.length ? ` of ${info.length}` : ""}`;
+  if (lit) markSection(bar);
   ui.time.textContent = info.length
     ? `${clock(secondsFor(n, bpm))} / ${clock(secondsFor(info.length * 16, bpm))}`
     : clock(secondsFor(n, bpm));
@@ -327,14 +332,15 @@ async function ensureAudio() {
   const limiter = new Tone.Compressor({ threshold: -2, ratio: 20, knee: 0, attack: 0.002, release: 0.15 });
   Tone.getDestination().chain(fader, limiter);
   Tone.getDestination().volume.value = volumeDb();
+  // What the visualizers listen to: the spectrum, and the waveform itself
   const fft = new Tone.FFT({ size: 4096, smoothing: 0.8 });
-  Tone.getDestination().connect(fft);
+  const wave = new Tone.Waveform(4096);
+  Tone.getDestination().fan(fft, wave);
 
   transport().scheduleRepeat(onStep, "16n");
-  audio = { fader, fft };
+  audio = { fader, fft, wave };
   applySettings(current.info);
   buildSong();
-  requestAnimationFrame(drawSpectrum);
 }
 
 function applySettings(info) {
@@ -383,6 +389,7 @@ function onStep(time) {
 // happens at bar 28, for example), which would lose a section's downbeat. Starting
 // one tick early (about 3 ms) means the bar's first 16th always plays.
 function startAt(bar) {
+  markedSection = null; // mark the section we start in, even if it's the same one
   const ticks = bar * transport().PPQ * 4;
   transport().start("+0.05", ticks > 0 ? `${ticks - 1}i` : 0);
 }
@@ -456,48 +463,49 @@ async function selectSong(id, { autoplay = false } = {}) {
   if (autoplay) await play();
 }
 
-// ── Spectrum ────────────────────────────────────────────────
+// ── Visualizer ──────────────────────────────────────────────
 
-const BANDS = 64;
-const levels = new Float32Array(BANDS);
+const visuals = createVisuals(ui.visualizer, {
+  analysers: () => audio,
+  isPlaying,
+});
 
-function drawSpectrum() {
-  requestAnimationFrame(drawSpectrum);
-  const canvas = ui.spectrum;
-  const ctx = canvas.getContext("2d");
-  const dpr = window.devicePixelRatio || 1;
-  const w = canvas.clientWidth;
-  const h = canvas.clientHeight;
-  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
+function showVisualizer() {
+  for (const button of ui.visualizerPicker.children) {
+    button.setAttribute("aria-pressed", String(button.dataset.id === visuals.mode));
   }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
+}
 
-  const { fft } = audio;
-  const values = fft.getValue();
-  const hzPerBin = fft.getFrequencyOfIndex(1);
-  const lo = Math.log(25);
-  const hi = Math.log(16000);
-  const gap = 2;
-  const barWidth = w / BANDS - gap;
+function pickVisualizer(id) {
+  visuals.set(id);
+  showVisualizer();
+  markedSong = markedSection = null; // so the waterfall labels where we are now
+}
 
-  for (let i = 0; i < BANDS; i++) {
-    // Bands are spaced evenly on a log scale, like a piano keyboard.
-    const f0 = Math.exp(lo + ((hi - lo) * i) / BANDS);
-    const f1 = Math.exp(lo + ((hi - lo) * (i + 1)) / BANDS);
-    let db = -Infinity;
-    const first = Math.floor(f0 / hzPerBin);
-    const last = Math.max(first, Math.floor(f1 / hzPerBin));
-    for (let b = first; b <= last && b < values.length; b++) db = Math.max(db, values[b]);
-    const target = Math.min(1, Math.max(0, (db + 85) / 75));
-    levels[i] = Math.max(target, levels[i] * 0.9);
+for (const { id, name } of VISUALIZERS) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.id = id;
+  button.textContent = name;
+  button.title = `${name} (V changes the picture)`;
+  button.addEventListener("click", () => pickVisualizer(id));
+  ui.visualizerPicker.append(button);
+}
+showVisualizer();
 
-    const barHeight = Math.max(2, levels[i] * h);
-    ctx.fillStyle = `hsl(${28 - i * 0.35} 85% ${52 + levels[i] * 12}% / ${0.35 + levels[i] * 0.65})`;
-    ctx.fillRect(i * (barWidth + gap) + gap / 2, h - barHeight, barWidth, barHeight);
-  }
+// The waterfall labels each section as it starts, and the song when it changes.
+function markSection(bar) {
+  const { info } = current;
+  const section = info.sections ? sectionAt(info, bar) : null;
+  const index = section?.index ?? 0;
+  if (markedSong === current.id && markedSection === index) return;
+  const label =
+    markedSong === current.id
+      ? (section?.name ?? info.title)
+      : [info.title, section?.name].filter(Boolean).join(" · ");
+  markedSong = current.id;
+  markedSection = index;
+  visuals.mark(label);
 }
 
 // ── Controls ────────────────────────────────────────────────
@@ -548,6 +556,9 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     ui.search.focus();
     ui.search.select();
+  } else if (e.key === "v" || e.key === "V") {
+    const i = VISUALIZERS.findIndex((v) => v.id === visuals.mode);
+    pickVisualizer(VISUALIZERS[(i + (e.shiftKey ? -1 : 1) + VISUALIZERS.length) % VISUALIZERS.length].id);
   } else if (e.code === "ArrowRight" && !onSlider) {
     e.shiftKey ? stepSong(1) : jumpSection(1);
   } else if (e.code === "ArrowLeft" && !onSlider) {
