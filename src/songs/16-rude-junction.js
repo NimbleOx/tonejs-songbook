@@ -33,12 +33,16 @@
 //   176  Outro      the filter closes as you walk out, the pad returns, a
 //                   train passes over (192) and the last chord rings out
 //
+//  The drums are a recorded kit, chopped like a break (see
+//  src/lib/samples.js); the bass, stabs and sirens are synthesized.
+//
 //  Like Gravity Well, one conductor function (at the bottom) runs on every
 //  16th note and works everything out from (bar, step, section), so the
 //  song plays right wherever you start it.
 // ─────────────────────────────────────────────────────────────
 import * as Tone from "tone";
 import { automation, collector, everyStep, lineAt, sectionAt, steps } from "../lib/music.js";
+import { kit, loadSamples } from "../lib/samples.js";
 
 export const info = {
   title: "Rude Junction",
@@ -728,6 +732,13 @@ function padChord(mode, section, bar, first) {
 
 const transpose = (note, semitones) => Tone.Frequency(note).transpose(semitones).toFrequency();
 
+// The recordings the song plays; the player loads them before it starts.
+export const load = () => loadSamples("drums");
+
+// Levels in dB of the recorded instruments: the first place to look when balancing.
+// ghost is set against the snare, and ride and crash against the hats.
+const VOLUME = { kick: -3.5, snare: -4, ghost: 0, hats: -31, ride: 0, crash: 0 };
+
 export function createSong() {
   const { add, dispose } = collector();
   const gainTo = (destination, value) => add(new Tone.Gain(value).connect(destination));
@@ -767,70 +778,30 @@ export function createSong() {
     return strip;
   }
 
-  // ── Drums: each drum is its own synth ───────────────────────
+  // ── Drums: a recorded kit ───────────────────────────────────
   const drumBus = add(new Tone.Gain(1));
   const drumFilter = add(new Tone.Filter({ type: "lowpass", frequency: 240, rolloff: -24, Q: 0.7 }));
   drumBus.chain(drumFilter, out);
   drumFilter.connect(gainTo(verbIn, 0.08));
 
-  // Punchy kick: starts five octaves up and drops fast, so it clicks then thumps
-  const kickSynth = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.03,
-      octaves: 5,
-      envelope: { attack: 0.001, decay: 0.26, sustain: 0, release: 0.05 },
-      volume: -12,
-    }).connect(drumBus),
-  );
+  const kicks = add(kit("drums", { volume: VOLUME.kick }).connect(drumBus));
 
-  // Snappy snare: a short pitched body plus a burst of noise. The snare
-  // has an echo send that the conductor opens for thrown fills.
+  // The snare has an echo send that the conductor opens for thrown fills.
   const snareOut = add(new Tone.Gain(1).connect(drumBus));
   const snareEcho = gainTo(echoIn, 0);
   snareOut.connect(snareEcho);
-  const snareBody = add(
-    new Tone.MembraneSynth({
-      pitchDecay: 0.012,
-      octaves: 2,
-      envelope: { attack: 0.001, decay: 0.11, sustain: 0, release: 0.04 },
-      volume: -14,
-    }).connect(snareOut),
-  );
-  const snareNoise = add(
-    new Tone.NoiseSynth({
-      noise: { type: "white" },
-      envelope: { attack: 0.001, decay: 0.14, sustain: 0, release: 0.03 },
-      volume: -14,
-    }),
-  );
   // The snare's tone follows SNARE_TONE: darker through the Build, where fast
-  // rolls of white noise would otherwise fill the top end
-  const snareTone = add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -24 }));
-  snareNoise.chain(add(new Tone.Filter(1500, "highpass")), snareTone, snareOut);
+  // rolls would otherwise fill the top end
+  const snareTone = add(new Tone.Filter({ type: "lowpass", frequency: 5000, rolloff: -12 }).connect(snareOut));
+  const snares = add(kit("drums", { volume: VOLUME.snare, levels: { ghost: VOLUME.ghost } }).connect(snareTone));
 
-  // Hats and ride: filtered noise, kept quiet so the top end stays smooth
-  const hatSynth = add(
-    new Tone.NoiseSynth({ envelope: { attack: 0.001, decay: 0.028, sustain: 0, release: 0.03 }, volume: -33 }),
-  );
-  hatSynth.chain(add(new Tone.Filter(8000, "highpass")), drumBus);
-  const rideSynth = add(
-    new Tone.NoiseSynth({ envelope: { attack: 0.002, decay: 0.24, sustain: 0, release: 0.05 }, volume: -36 }),
-  );
-  rideSynth.chain(
-    add(new Tone.Filter(3800, "highpass")),
-    add(new Tone.Filter({ type: "lowpass", frequency: 6000, rolloff: -24 })),
-    drumBus,
-  );
-
-  const crashSynth = add(
-    new Tone.NoiseSynth({ envelope: { attack: 0.002, decay: 1.6, sustain: 0, release: 0.3 }, volume: -35 }),
-  );
-  crashSynth.chain(
-    add(new Tone.Filter(3000, "highpass")),
-    add(new Tone.Filter({ type: "lowpass", frequency: 6000, rolloff: -24 })),
-    drumBus,
-  );
-  crashSynth.connect(gainTo(verbIn, 0.3));
+  // Hats, ride and crash, kept under a lowpass so the top end stays smooth
+  const cymbalTone = add(new Tone.Filter({ type: "lowpass", frequency: 7000, rolloff: -12 }).connect(drumBus));
+  const cymbals = add(kit("drums", { volume: VOLUME.hats, levels: { ride: VOLUME.ride, crash: VOLUME.crash } }));
+  cymbals.chain(add(new Tone.Filter(300, "highpass")), cymbalTone);
+  const crashes = add(kit("drums", { volume: VOLUME.hats, levels: { crash: VOLUME.crash } }));
+  crashes.chain(add(new Tone.Filter(300, "highpass")), cymbalTone);
+  crashes.connect(gainTo(verbIn, 0.3));
 
   // ── Bass ────────────────────────────────────────────────────
   //   sub ─→ subLevel ─┐
@@ -961,19 +932,14 @@ export function createSong() {
   dripTone.fan(gainTo(out, 0.6), gainTo(verbIn, 0.8));
 
   // ── Playing the instruments ─────────────────────────────────
-  const kick = (time, velocity) => kickSynth.triggerAttackRelease("A1", 0.12, time, velocity);
+  const kick = (time, velocity) => kicks.play("kick", time, velocity);
+  // A pitch (in semitones) speeds the recording up or slows it down, like a
+  // sampler's chopped break
   function snare(time, velocity, pitch = 0) {
-    const ghost = velocity < 0.3;
-    snareNoise.envelope.decay = ghost ? 0.05 : 0.1 + 0.06 * velocity;
-    snareNoise.triggerAttackRelease(ghost ? 0.05 : 0.12, time, velocity);
-    const note = pitch ? transpose("G3", pitch) : "G3";
-    snareBody.triggerAttackRelease(note, 0.08, time, velocity * (ghost ? 0.5 : 0.9));
+    snares.play(velocity < 0.3 ? "ghost" : "snare", time, velocity, { rate: 2 ** (pitch / 12) });
   }
-  function hat(time, velocity, open) {
-    hatSynth.envelope.decay = open ? 0.17 : 0.028;
-    hatSynth.triggerAttackRelease(open ? 0.18 : 0.03, time, velocity);
-  }
-  const ride = (time, velocity) => rideSynth.triggerAttackRelease(0.25, time, velocity);
+  const hat = (time, velocity, open) => cymbals.play(open ? "hatOpen" : "hat", time, velocity);
+  const ride = (time, velocity) => cymbals.play("ride", time, velocity);
 
   function bassNote(token, length, time, withReese) {
     const slide = token.startsWith("~");
@@ -1156,7 +1122,7 @@ export function createSong() {
       // One-off events
       const sirenKind = SIRENS.get(bar * 16 + step);
       if (sirenKind) sirenEvent(time, sirenKind);
-      if (step === 0 && CRASHES[bar]) crashSynth.triggerAttackRelease(1.6, time, CRASHES[bar]);
+      if (step === 0 && CRASHES[bar]) crashes.play("crash", time, CRASHES[bar]);
       if (step === 0 && BOOMS.has(bar)) boom.triggerAttackRelease("D1", 1, time);
 
       // Riser: on through each riser region, sweeping up and getting louder
