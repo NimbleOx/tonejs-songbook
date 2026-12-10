@@ -1,0 +1,300 @@
+/* The Magenta page. It shares the songs page's look (style.css); these are its own parts. */
+
+.magenta .transport {
+  margin-top: 22px;
+}
+
+/* Techno rules: an on/off switch on the right of the transport */
+.switches {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  font-size: 0.875rem;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+/* The light on each switch */
+.switch::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.switch:hover {
+  color: var(--text);
+  border-color: var(--muted);
+}
+
+.switch[aria-pressed="true"] {
+  color: var(--text);
+}
+
+.switch[aria-pressed="true"]::before {
+  background: var(--accent);
+  box-shadow: 0 0 8px rgb(242 166 90 / 0.6);
+}
+
+/* The styles, above the song: one pill each, the current one lit */
+.style-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 22px;
+}
+
+.style-picker button {
+  padding: 7px 16px;
+  font-size: 0.875rem;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.style-picker button:hover {
+  color: var(--text);
+  border-color: var(--muted);
+}
+
+.style-picker button[aria-pressed="true"] {
+  color: #1a1208;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Under the description: the song's key, tempo, length and chords */
+.details {
+  margin: 10px 0 0;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.new-song {
+  padding: 11px 20px;
+  font-size: 0.9375rem;
+  color: var(--text);
+  background: var(--raised);
+  border: 0;
+  border-radius: 999px;
+}
+
+.new-song:hover {
+  background: var(--line);
+}
+
+#play:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.status {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.status:empty {
+  display: none;
+}
+
+/* ── The parts ─────────────────────────────────────────── */
+
+.parts {
+  display: grid;
+  gap: 12px;
+  margin: 22px 0 10px;
+}
+
+.part {
+  padding: 14px 16px 16px;
+  background: #17181e;
+  border-radius: 12px;
+}
+
+.part header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+}
+
+.part h2 {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.origin {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.part-buttons {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.part-buttons button {
+  padding: 4px 12px;
+  font-size: 0.75rem;
+  color: var(--muted);
+  background: var(--raised);
+  border: 0;
+  border-radius: 999px;
+}
+
+.part-buttons button:hover {
+  color: var(--text);
+  background: var(--line);
+}
+
+.part-buttons button[aria-pressed="true"] {
+  color: var(--bg);
+  background: var(--accent);
+}
+
+.part canvas {
+  display: block;
+  width: 100%;
+  height: 108px;
+}
+
+.part-drums canvas {
+  height: 126px;
+}
+
+/* The chords: four of them, a new one every two bars, lit while they play */
+.chords {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chords li {
+  padding: 10px 0;
+  text-align: center;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: #1f2129;
+  border-radius: 6px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.chords li.on {
+  color: #1a1208;
+  background: var(--accent);
+}
+
+/* A chord the rules changed for this pass: a substitute, or a turnaround */
+.chords li.changed {
+  box-shadow: inset 0 -2px 0 rgb(242 166 90 / 0.7);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 0 0 22px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.swatch.magenta {
+  background: rgb(95 201 185);
+}
+
+.swatch.rule {
+  background: var(--accent);
+}
+
+.swatch.dropped {
+  border: 1px solid rgb(95 201 185 / 0.7);
+}
+
+.controls .value {
+  min-width: 3ch;
+  color: var(--text);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.controls select {
+  padding: 4px 6px;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+/* ── How it works ──────────────────────────────────────── */
+
+.about {
+  max-width: 72ch;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.about h2 {
+  margin: 0 0 10px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.about b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.about a {
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .switches {
+    margin-left: 0;
+  }
+
+  .part-buttons {
+    margin-left: 0;
+    width: 100%;
+  }
+}
