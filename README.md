@@ -1,95 +1,77 @@
 # warrick.band
 
-Original songs written in code and played live in the browser with
-[Tone.js](https://tonejs.github.io/): a player to listen with, and a place to write new ones.
+Original songs written in JavaScript. [Tone.js](https://tonejs.github.io/) plays the instruments in your browser.
 
-```bash
+At the end of [Moth Lullaby](src/songs/32-moth-lullaby.js), a music box winds down. The score keeps time at 56 bpm and leaves a little more space between notes until the box stops with a click.
+
+## Run the player
+
+```sh
 npm install
 npm run dev
 ```
 
-Open the URL it prints (usually http://localhost:5173), pick a song and press **Play**.
-Edit its file in `src/songs/` and save: the new version takes over without stopping playback.
-The **Magenta** page (`/magenta/`) writes whole songs with machine learning, in eight styles: see
-[The Magenta page](#the-magenta-page).
+Open the local URL Vite prints and press **Play** to hear *First Light*. While it plays, open [the song file](src/songs/01-first-light.js) and change the kick in `drums` to `"x...x...x...x..."`. Each character is a sixteenth note. Save the file and you’ll hear the kick land on all four beats. The playhead keeps moving while you edit.
 
-## Songs
+To generate a song, open `/magenta/` and choose one of the [eight styles](#the-magenta-page).
 
-Each file in `src/songs/` is one song. The first 32 were written by Claude Opus 5.5 at
-extra effort, so they also carry the `opus-5-5-extra` tag (left out of the table below).
+## Listening
 
-| # | Song | Style | Length | Tags |
-| --- | --- | --- | --- | --- |
-| 01 | First Light | Lo-fi loop, A minor, 84 bpm | loop | chill, dreamy, lo-fi |
-| 02 | Gravity Well | Half-time bass music, G minor, 140 bpm | 5:02 | dark, epic, bass-heavy, half-time |
-| 03 | Night Swim | Deep house, F minor, 122 bpm | 4:59 | night, dance, hypnotic |
-| 04 | Neon Causeway | Synthwave, D minor, 104 bpm | 4:37 | night, uplifting, retro |
-| 05 | Rainline | Liquid drum & bass, C minor, 174 bpm | 4:58 | night, melancholy, jazzy, dance |
-| 06 | Glasshouse | Ambient, partly generative, D Lydian, 66 bpm | 4:07 | chill, dreamy, uplifting |
-| 07 | Acid Cathedral | Acid techno, A minor, 132 bpm | 5:49 | dark, dance, hypnotic |
-| 08 | Cartridge | Chiptune game theme, C major, 150 bpm | 3:06 | playful, uplifting, retro |
-| 09 | Harbor Dub | Roots dub, B minor, 74 bpm | 4:58 | chill, bass-heavy, global, groovy |
-| 10 | Paper Lanterns | Future bass, F major, 150 bpm half-time | 3:31 | uplifting, dance, half-time |
-| 11 | Slow Orbit | Trip-hop, E minor, 86 bpm | 4:22 | night, melancholy, cinematic, lo-fi |
-| 12 | Gearbox Funk | Glitch-hop funk, B flat minor, 108 bpm | 4:00 | playful, bass-heavy, groovy |
-| 13 | Copper Sun | Afro house, A Dorian, 122 bpm | 4:59 | uplifting, global, dance, groovy |
-| 14 | Velvet Hour | Neo-soul, E flat major, 78 bpm | 4:06 | chill, night, jazzy, groovy |
-| 15 | Blue Ledger | Small-combo swing, B flat major, 140 bpm | 4:38 | night, acoustic, jazzy, groovy |
-| 16 | Rude Junction | Ragga jungle, D minor, 164 bpm | 4:59 | dark, bass-heavy, dance |
-| 17 | Kintsugi | Cinematic ambient, D "in" scale, 70 bpm | 4:00 | melancholy, acoustic, cinematic, global |
-| 18 | Starfall Overture | Orchestral, C minor rising to E flat major, 92 bpm | 4:31 | uplifting, epic, cinematic |
-| 19 | Pastel Highway | 1980s city pop, F major, 112 bpm | 4:00 | uplifting, retro, groovy |
-| 20 | Halcyon Gate | Uplifting trance, B flat minor to D flat major, 138 bpm | 6:02 | uplifting, epic, dance |
-| 21 | Lime & Linen | Bossa nova, D major, 132 bpm | 3:31 | chill, acoustic, global, jazzy |
-| 22 | Sodium Streetlight | UK garage 2-step, G minor, 132 bpm | 4:00 | night, bass-heavy, dance, groovy |
-| 23 | Carbon Lattice | Neurofunk drum & bass, F minor, 172 bpm | 5:01 | dark, bass-heavy, dance |
-| 24 | Phase Garden | Minimalist phase music, A Mixolydian, 120 bpm | 4:56 | dreamy, acoustic, hypnotic |
-| 25 | Saffron Courtyard | Rumba flamenca, A Phrygian, 112 bpm | 4:00 | uplifting, acoustic, global, groovy |
-| 26 | Brick & Mortar | Boom-bap hip-hop, D minor, 90 bpm | 3:33 | chill, jazzy, lo-fi, groovy |
-| 27 | Mirrorball Motel | Nu-disco, A minor lifting to C major, 118 bpm | 5:01 | playful, retro, dance, groovy |
-| 28 | Lighthouse Keeper | Post-rock, D major and B minor, 96 bpm | 6:00 | melancholy, epic, cinematic |
-| 29 | Dust Devil | Cinematic western, E minor, 84 bpm | 3:31 | epic, acoustic, cinematic |
-| 30 | Tango for a Broken Clock | Tango nuevo, D minor, 118 bpm | 3:56 | dark, acoustic, global |
-| 31 | Ember Drift | Half-time chillstep, C sharp minor, 140 bpm | 4:55 | chill, melancholy, bass-heavy, half-time |
-| 32 | Moth Lullaby | Music-box lullaby in 12/8, F major, 56 bpm | 3:09 | dreamy, night, acoustic |
-| 33 | Tidal Relay | Progressive breaks, 128 bpm | 4:15 | night, uplifting, bass-heavy, dance, astra-6-2-high |
-| 34 | Apricot Steps | Jazz-funk, 102 bpm | 3:45 | playful, jazzy, groovy, astra-6-2-high |
-| 35 | Red Mesa Wire | Desert blues, 112 bpm | 4:00 | hypnotic, global, groovy, astra-6-2-high |
-| 36 | Folded Satellites | Melodic IDM, 96 bpm | 4:00 | dreamy, playful, hypnotic, astra-6-2-high |
-| 37 | Sunday Windows | Gospel soul, 76 bpm | 3:47 | uplifting, chill, jazzy, groovy, astra-6-2-high |
-| 38 | Afterimage Arcade | Electro, 124 bpm | 4:07 | retro, playful, bass-heavy, dance, astra-6-2-high |
-| 39 | Ink on the Platform | Chamber piano, 72 bpm | 4:00 | melancholy, acoustic, cinematic, astra-6-2-high |
-| 40 | Saltwater Polaroid | Balearic, 110 bpm | 4:04 | chill, uplifting, dance, groovy, astra-6-2-high |
-| 41 | Five Against the Sky | Cinematic electronica, 100 bpm | 4:28 | epic, cinematic, hypnotic, astra-6-2-high |
-| 42 | The Last Tram | Dub techno, 126 bpm | 4:34 | night, dark, dance, hypnotic, astra-6-2-high |
-| 43 | Loose Gravel | Freeform bass, F minor, 144 bpm | 3:20 | dark, bass-heavy, half-time, astra-6-2-high |
-| 44 | Kiln Teeth | Warehouse techno, E minor, 138 bpm | 3:43 | dark, bass-heavy, dance, hypnotic, astra-6-2-high |
-| 45 | Pocket Dial | Bassline garage, B flat minor, 132 bpm | 3:24 | playful, bass-heavy, groovy, dance, astra-6-2-high |
-| 46 | Brine Pool | Deep dub techno, G minor, 122 bpm | 3:56 | night, bass-heavy, hypnotic, astra-6-2-high |
-| 47 | Mercury Switch | Acid electro, A minor, 146 bpm | 3:30 | epic, bass-heavy, dance, astra-6-2-high |
+Click a title in the library to play it. Press `/` to search by title, style, description, tag or track number. If you search for `piano` and select the tags `chill` and `jazzy`, every result matches all three. Press `Enter` to play the first result or `Esc` to clear the search.
 
-To add a song, create a new file in `src/songs/` (copy an existing one to start).
-It shows up in the list automatically, ordered by file name. Each song file exports:
+Click a tag beneath the playing song’s title to find the others with that tag. The URL keeps your search, tags and selected song, so you can share what you’re listening to.
+
+Click a section name to cue its first bar. **Stop** returns there, which is handy when you want to hear the same transition again. You can change the tempo as you listen. Choosing another song restores its own tempo.
+
+| Key | Action |
+| --- | --- |
+| `Space` | Play or stop |
+| `←` / `→` | Jump to the previous or next section |
+| `Shift` + `←` / `→` | Change songs within the filtered list |
+| `V` / `Shift` + `V` | Cycle through visualizers in either direction |
+
+**Bars** shows the frequency spectrum with bass on the left. **Scope** traces the waveform. **Waterfall** scrolls the spectrum sideways and marks each section as it begins. In **Halo**, the spectrum forms a ring that expands on bass hits. The player remembers which view you picked.
+
+## Writing a song
+
+Add a `.js` file to [src/songs](src/songs/). The player reads the files in name order. Give yours a number and a distinct name, such as `53-missing-beat.js`. Each file exports `info` for the player and `createSong()` for the music.
+
+This bass line plays on beats one, two and four. Copy it into a song file and it will appear in the library.
 
 ```js
+import * as Tone from "tone";
+import { collector } from "../lib/music.js";
+
 export const info = {
-  title: "My Song",
-  description: "One line about it.",
-  style: "Deep house", // optional; a short label for the song list
-  bpm: 120,
-  swing: 0,          // optional
-  tags: ["chill", "jazzy", "groovy"], // optional; see Tags below
-  length: 64,        // in bars; leave out to loop forever
-  sections: [        // optional; shown as a clickable bar in the player
-    { name: "Intro", start: 0 },
-    { name: "Drop", start: 16 },
-  ],
+  title: "Missing Beat",
+  description: "A one-bar bass line in D minor.",
+  style: "Bass loop",
+  bpm: 96,
 };
 
 export function createSong() {
-  // build instruments and patterns, then return a function that disposes them
+  const { add, dispose } = collector();
+  const bass = add(new Tone.Synth({ volume: -14 }).toDestination());
+  const phrase = add(new Tone.Sequence((time, note) => {
+    bass.triggerAttackRelease(note, "8n", time);
+  }, ["D2", "F2", null, "A2"], "4n"));
+
+  phrase.start(0);
+  return dispose;
 }
 ```
+
+The sequence advances once per quarter note (`"4n"`). Each bass note lasts an eighth (`"8n"`), and `null` leaves beat three empty. Pass the callback’s `time` to each trigger so it lands on the beat. Register instruments, effects and patterns with `add()` so the player can dispose of the old ones when it rebuilds the song.
+
+For a song with an ending, set `info.length` in bars. Without it, the player keeps going until you stop. To mark sections, set `info.sections` to a list like `[{ name: "Intro", start: 0 }, { name: "Verse", start: 8 }]`. The score counts bars from zero, so the player shows the start of that verse as bar 9. Optional fields include `swing` (applied to sixteenths) and `tags`. Pick three or four tags for mood, sound and rhythm, then add a “made by” tag. The player groups them according to [src/tags.js](src/tags.js).
+
+### How the songs are put together
+
+[First Light](src/songs/01-first-light.js) has a one-bar drum pattern, a four-bar chord sequence and a bass part with each note placed by hand. After four bars, a separate loop starts picking notes from the A minor pentatonic scale. Raise `melody.probability` from `0.35` to hear the lead more often.
+
+[Gravity Well](src/songs/02-gravity-well.js) has three drops. Its `everyStep()` callback reads the current bar and sixteenth note to decide which groove to play. Cue the first **Drop** and edit the bass line in `GROOVES.A`. An `e` sets the filter wobbling in eighth notes, a `t` in triplets. A dash holds the note and a dot leaves a rest. The filter sweeps follow the same clock. Each `automation()` curve gives a value at a particular bar, so the filter is already in the right place when you jump into the song.
+
+[Tidal Relay](src/songs/33-tidal-relay.js) uses the [shared arrangement player](src/lib/arranged-song.js). Its `score` holds the chord voicings, melodies and drum patterns. The sections in `info` choose which of those parts to play. To change what you hear in the **Open Water** bridge, edit the notes in `score.melodies.B`.
 
 ### Recorded instruments
 
@@ -171,66 +153,15 @@ them, writes mono MP3s to `public/samples/<name>/` and updates the library. Run
 `npm run samples -- --list` first to see which files it would take and how big the
 result will be. Keep the total small: every song that uses an instrument downloads it.
 
-## The player
+### Sound and timing
 
-The player sits at the top of the page, with every song in a grid below it.
+If you hear a click when a filter opens or a bass note ducks under the kick, give the change a short ramp. *Gravity Well* dips the bass just before the kick and eases it back in. Leave a little headroom when setting levels. The master limiter starts working at −2 dB.
 
-- Click a section to jump there. ← and → move between sections.
-- The buttons beside **Play** (or Shift ← and Shift →) go to the previous or next song,
-  in the list as it's filtered. If a song is playing, the next one plays too.
-- Stop returns to where you last started, so you can loop over the part you're working on.
-- The tempo slider changes the speed live. Picking a song resets it to the song's tempo.
-- The picture above the sections has four looks; pick one with the buttons in its corner,
-  or press V (Shift V goes back). The page remembers your choice.
-  - **Bars**: the spectrum, low notes on the left.
-  - **Scope**: the waveform itself, like an oscilloscope, with a fading trail.
-  - **Waterfall**: the spectrum scrolling past over about 15 seconds, bass at the bottom,
-    with each section labelled where it starts. Good for seeing a song's shape.
-  - **Halo**: a ring of the spectrum (bass at the bottom, treble at the top) that swells
-    with the bass and throws off sparks on the beat.
+If a lead sounds harsh, listen to it alongside the hats and snare. Noise drums and bright oscillators can crowd the same frequencies. Try a low-pass filter after the distortion, or lower the hats before turning the lead up. [Cartridge](src/songs/08-cartridge.js) builds its narrow pulse waves from harmonics to control the top end.
 
-Finding a song:
+A long release ties up a voice after the note ends. If a four-note pad drops notes on chord changes, try `pad.maxPolyphony = 16`. If two drum hits fall on the same sixteenth, give each drum its own synth. Start continuous sources such as noise beds and LFOs once in `createSong()`, then schedule changes to their level or depth.
 
-- **Search** (press `/`) looks through titles, styles, descriptions, tags and song
-  numbers; every word you type has to match. Enter plays the first match, Esc clears it.
-- **Tags** narrow the list. Press several to combine them (chill + jazzy shows songs
-  with both); each tag shows how many songs you'd get, and greys out when that's none.
-  A tag under the playing song's title shows every song with that tag.
-- The search and tags are kept in the URL (`?tags=chill,jazzy&q=piano`), so a filtered
-  list can be bookmarked. **clear**, next to the count, shows every song again.
-
-### Tags
-
-Tags come in four groups, and the song list shows them in rows by group. Give a song
-three or four: one or two moods, then whichever sound and rhythm tags fit. Then add a
-"made by" tag for who wrote it.
-
-| Group | Tag | Means |
-| --- | --- | --- |
-| mood | `chill` | relaxed, easy to have on |
-| | `dreamy` | floating, soft-focus, slow to change |
-| | `night` | late-night: after hours, a drive, a club, bedtime |
-| | `melancholy` | wistful, bittersweet, rainy |
-| | `dark` | tense, heavy, menacing |
-| | `playful` | fun, cheeky, bouncy |
-| | `uplifting` | bright, hopeful, it lifts |
-| | `epic` | big builds and a climax |
-| sound | `acoustic` | played instruments (guitars, piano, horns, strings) rather than synths |
-| | `bass-heavy` | the sub-bass leads |
-| | `cinematic` | like a film score: themes, story, big dynamics |
-| | `global` | built on a tradition from somewhere in particular (afro house, bossa, flamenco, tango, Japanese, dub) |
-| | `jazzy` | jazz chords or a jazz band |
-| | `lo-fi` | dusty, warm, sample-like |
-| | `retro` | sounds of the 1980s, chiptune or disco |
-| rhythm | `dance` | made for a dance floor (house, techno, drum & bass, trance, garage, disco) |
-| | `groovy` | funky, swung, syncopated: it makes you nod |
-| | `half-time` | a fast tempo with the drums at half speed |
-| | `hypnotic` | repeats and slowly evolves |
-| made by | `opus-5-5-extra` | written by Claude Opus 5.5 at extra effort (all of songs 1–32) |
-| | `astra-6-2-high` | songs 33–47 |
-
-The list lives in `src/tags.js`. A tag that isn't in it still works; it shows up in an
-"other" row, so add it to the list (and here) if it's going to stay.
+The [song helpers](src/lib/music.js) cover drum grids, melody lines, section lookup and automation. For instruments, effects and musical time, see the [Tone.js reference](https://tonejs.github.io/docs/) and [examples](https://tonejs.github.io/examples/).
 
 ## The Magenta page
 
@@ -367,18 +298,6 @@ Things to know about Magenta:
 - `npm audit` flags Magenta's old dependencies (protobufjs 6, and some browserify tools it
   only uses for audio resampling). The page only feeds them patterns Magenta wrote itself.
 
-## Files
-
-- `src/songs/`: the music. Start here.
-- `src/lib/arranged-song.js`: shared instruments and score playback for songs 33–47. Individual song files hold their voicings, melodies, grooves and arrangements.
-- `src/lib/music.js`: helpers for songs (drum and note grids, sections, cleanup).
-- `src/lib/samples.js`, `src/lib/sample-library.json` and `public/samples/`: recorded instruments,
-  built by `scripts/build-samples.mjs` from `scripts/samples.config.js` (see Recorded instruments).
-- `src/library.js`: finds the song files.
-- `src/tags.js`: the tags, in groups.
-- `src/main.js`: the player (song list, transport, sections, live reload).
-- `src/visualizers.js`: the pictures above the transport (Bars, Scope, Waterfall, Halo).
-- `index.html` and `src/style.css`: the page.
 - `magenta/index.html` and `src/magenta/`: the Magenta page. `models.js` loads the models
   and asks them for patterns, `random.js` turns a song number into repeatable randomness,
   `song.js` plans a song and works out its mix, `arrange.js` holds the two song forms,
@@ -386,144 +305,62 @@ Things to know about Magenta:
   `samples.js` the recorded instruments, `engine.js` plays the arrangement, and `main.js` runs the page.
 - `vite.config.js`: tells the build about both pages.
 
-## Two ways to write a song
 
-**Tone.js patterns** (`First Light`): a `Tone.Sequence`, `Tone.Part` or `Tone.Loop` per
-instrument, each looping on its own. Good for loops and grooves.
+## Track list
 
-**One function per 16th note** (`Gravity Well`): `everyStep()` calls you on every 16th
-with the bar and step, and you decide what plays. Good for songs with an arrangement
-(intro, build, drop), because each section can do something different and jumping
-anywhere in the song just works.
+Each title opens its score. Times are for the song’s original tempo. In the player, the **made by** filter groups tracks by author. Tracks 01–32 are by Claude Opus 5.5 at extra effort (`opus-5-5-extra`). Tracks 33–47 carry the `astra-6-2-high` tag and 48–52 the `qwen-4-35b` tag.
 
-For smooth changes across sections, Gravity Well uses `automation()`: a list of
-`[bar, value]` points, like drawing an automation line in a DAW. The conductor reads
-each line on every 16th note, so filters open across a build and close in the outro
-without sudden jumps.
-
-## Keeping it clean
-
-Things that make a mix sound scratchy, and what to do instead:
-
-- **Hard jumps in a sound's volume, filter or pitch** click. Ramp them over a few
-  milliseconds (`linearRampToValueAtTime`, `exponentialRampToValueAtTime`) instead of
-  `setValueAtTime`.
-- **Bitcrushers and heavy distortion** add fizz above 6 kHz. Keep distortion moderate,
-  use `oversample: "4x"`, and put a lowpass filter after it.
-- **No headroom.** If the song peaks above 0 dB it clips. Keep peaks around -2 dB and
-  let the player's limiter catch the rest.
-- **Too much above 6 kHz.** Wide supersaws, square and pulse waves, white-noise hats
-  and claps all pile up up there. Lowpass supersaws and chip leads around 4–5.5 kHz,
-  put a lowpass after noise drums, and keep hats quiet.
-- **Aliased pulse waves.** Build narrow pulses from harmonics,
-  `{ type: "custom", partials }` with `partials[n-1] = |2·sin(nπd) / (nπ)|` for duty `d`,
-  instead of squaring off another wave.
-- **Resonant steep filters.** A filter with `rolloff: -24` is two filters at the same
-  `Q`, so its resonance counts twice. On basses, plucks and anything with a filter
-  envelope, keep `Q` at about 1 or below, or every note starts with a spike.
-- **White-noise risers.** A noise sweep that opens all the way up hisses over the
-  whole build. Stop its filter at about 3.5 kHz; it still sounds like it's rising.
-
-Things that make levels come out wrong:
-
-- **FM instruments are quiet.** `Tone.FMSynth` plays about 10 dB below its `volume`,
-  so FM pianos, guitars and bells need a much higher `volume` than other synths.
-- **Exponential decays are short.** Tone's exponential decay and release die away far
-  sooner than their numbers suggest. Use `decayCurve: "linear"` (or longer times) for
-  sounds that should ring.
-- **Compressors add gain.** Web Audio's compressor turns its output up on its own, so
-  a compressor on a bus makes the song louder, not quieter.
-- **Kick and bass on the same beat.** Their peaks add up. Duck the bass under each
-  kick (its level down to about half for 60–80 ms) and the drop gets punchier too.
-- **Detuned voices through narrow filters.** A `fat` oscillator through a bandpass
-  (a vowel formant, say) beats: every so often its copies line up and the peak jumps
-  well above the sound's loudness. Keep such parts a little lower than they sound right
-  alone.
-
-Things that make a song break or drop notes:
-
-- **Too few voices.** A `PolySynth` voice stays busy until its release ends, so a
-  four-note pad with a long release needs 12 to 16 voices (`maxPolyphony`). Extra
-  voices cost nothing until they play. Set it with `synth.maxPolyphony = 16`, or with
-  `new Tone.PolySynth({ voice: Tone.Synth, maxPolyphony: 16, options })`:
-  `new Tone.PolySynth(Tone.Synth, { maxPolyphony })` quietly ignores it.
-- **`fat` oscillators in a `PolySynth`.** Leave `count` at 3 (the default). Any other
-  count rebuilds each new voice without a time, and live playback logs timing warnings.
-- **Two notes at the same instant on a mono synth** (`Synth`, `MonoSynth`, `NoiseSynth`)
-  throws an error. Give each drum or part its own synth, or skip the second hit.
-- **Starting a sound source twice.** Start noise beds and LFOs once, when the song is
-  built, and change their level instead of restarting them.
-- **Scheduling without the callback's `time`.** Every trigger and ramp inside a
-  callback needs that `time` (plus an offset if you want), or it lands late.
-- **Silence at the start of a section.** Jumping to a section should be audible at
-  once, so keep every bar above about -26 dB and fade quiet parts in over a bar.
-
-## Tone.js basics
-
-**Instruments** make sound when you trigger them:
-
-```js
-const synth = new Tone.Synth().toDestination();
-synth.triggerAttackRelease("C4", "8n", time); // note, length, when
-```
-
-| Instrument | Good for |
-| --- | --- |
-| `Tone.Synth`, `Tone.MonoSynth` | Leads and bass |
-| `Tone.PolySynth(Tone.Synth)` | Chords (several notes at once) |
-| `Tone.FMSynth`, `Tone.AMSynth` | Bells, electric piano, metallic tones |
-| `Tone.MembraneSynth` | Kick drums, toms |
-| `Tone.NoiseSynth` | Snares, hi-hats, risers |
-| `Tone.Sampler` | Real instruments from recordings (see Recorded instruments) |
-
-**Effects** go between an instrument and the output:
-
-```js
-const reverb = new Tone.Reverb(3).toDestination();
-synth.connect(reverb); // instead of synth.toDestination()
-```
-
-Try `Tone.FeedbackDelay`, `Tone.Chorus`, `Tone.Distortion`, `Tone.BitCrusher`,
-`Tone.AutoFilter` and `Tone.Filter`.
-
-**Time** is written musically, so it follows the tempo:
-
-| Value | Meaning |
-| --- | --- |
-| `"4n"`, `"8n"`, `"16n"` | quarter, eighth, sixteenth note |
-| `"8n."` | dotted eighth |
-| `"8t"` | eighth-note triplet |
-| `"1m"`, `"4m"` | one bar, four bars |
-| `"2:1:0"` | bar 2, beat 1, sixteenth 0 (counting from 0) |
-
-**Patterns** schedule notes on the Transport, Tone's clock:
-
-| Class | What it does | Used in First Light for |
-| --- | --- | --- |
-| `Tone.Sequence` | Plays a list of values, evenly spaced | Drums, chords |
-| `Tone.Part` | Plays notes at exact times you list | Bass |
-| `Tone.Loop` | Calls a function at a fixed interval | Generative melody |
-
-Always pass the `time` argument from the callback into `triggerAttackRelease`.
-Without it, notes play late and drift out of time.
-
-## Things to try
-
-In First Light:
-
-1. Change the drum grid strings, such as `kick: "x...x...x...x..."` for four-on-the-floor.
-2. Swap the chord list for a different progression.
-3. Change `oscillator.type` to `"square"`, `"sawtooth"`, `"fmsine"` or `"pulse"`.
-4. Set `swing` to 0 for a straight feel, or 0.4 for a heavy shuffle.
-5. Raise `melody.probability` for a busier lead.
-
-In Gravity Well:
-
-1. Rewrite a line of a groove's `bass` in `GROOVES`: `e` wobbles in eighths, `t` in
-   triplets, `s` in 16ths, a capital letter goes an octave up, `-` holds and `.` rests.
-2. Add `g`, `G` or `x` to a growl grid to answer the wobbles.
-3. Change a groove's `roots` to move the bass line, such as `["G1", "Bb1", "C2", "F1"]`.
-4. Rearrange the song: change `info.sections`, or the `grooves` list on a drop.
-5. Rewrite `MELODY`, the lead that plays in the breakdown and the final drop.
-
-Docs: https://tonejs.github.io/docs/ · Examples: https://tonejs.github.io/examples/
+| No. | Song | Style and key | BPM | Time | Tags |
+| --- | --- | --- | ---: | ---: | --- |
+| 01 | [First Light](src/songs/01-first-light.js) | Lo-fi loop, A minor | 84 | loop | chill, dreamy, lo-fi |
+| 02 | [Gravity Well](src/songs/02-gravity-well.js) | Half-time bass music, G minor | 140 | 5:01 | dark, epic, bass-heavy, half-time |
+| 03 | [Night Swim](src/songs/03-night-swim.js) | Deep house, F minor | 122 | 4:59 | night, dance, hypnotic |
+| 04 | [Neon Causeway](src/songs/04-neon-causeway.js) | Synthwave, D minor | 104 | 4:36 | night, uplifting, retro |
+| 05 | [Rainline](src/songs/05-rainline.js) | Liquid drum & bass, C minor | 174 | 4:57 | night, melancholy, jazzy, dance |
+| 06 | [Glasshouse](src/songs/06-glasshouse.js) | Ambient, partly generative, D Lydian | 66 | 4:07 | chill, dreamy, uplifting |
+| 07 | [Acid Cathedral](src/songs/07-acid-cathedral.js) | Acid techno, A minor | 132 | 5:49 | dark, dance, hypnotic |
+| 08 | [Cartridge](src/songs/08-cartridge.js) | Chiptune game theme, C major | 150 | 3:05 | playful, uplifting, retro |
+| 09 | [Harbor Dub](src/songs/09-harbor-dub.js) | Roots dub, B minor | 74 | 4:58 | chill, bass-heavy, global, groovy |
+| 10 | [Paper Lanterns](src/songs/10-paper-lanterns.js) | Future bass, F major | 150 | 3:31 | uplifting, dance, half-time |
+| 11 | [Slow Orbit](src/songs/11-slow-orbit.js) | Trip-hop, E minor | 86 | 4:22 | night, melancholy, cinematic, lo-fi |
+| 12 | [Gearbox Funk](src/songs/12-gearbox-funk.js) | Glitch-hop funk, B♭ minor | 108 | 4:00 | playful, bass-heavy, groovy |
+| 13 | [Copper Sun](src/songs/13-copper-sun.js) | Afro house, A Dorian | 122 | 4:59 | uplifting, global, dance, groovy |
+| 14 | [Velvet Hour](src/songs/14-velvet-hour.js) | Neo-soul, E♭ major | 78 | 4:06 | chill, night, jazzy, groovy |
+| 15 | [Blue Ledger](src/songs/15-blue-ledger.js) | Small-combo swing, B♭ major | 140 | 4:37 | night, acoustic, jazzy, groovy |
+| 16 | [Rude Junction](src/songs/16-rude-junction.js) | Ragga jungle, D minor | 164 | 4:58 | dark, bass-heavy, dance |
+| 17 | [Kintsugi](src/songs/17-kintsugi.js) | Cinematic ambient, D *in* scale | 70 | 4:00 | melancholy, acoustic, cinematic, global |
+| 18 | [Starfall Overture](src/songs/18-starfall-overture.js) | Orchestral, C minor rising to E♭ major | 92 | 4:31 | uplifting, epic, cinematic |
+| 19 | [Pastel Highway](src/songs/19-pastel-highway.js) | 1980s city pop, F major | 112 | 4:00 | uplifting, retro, groovy |
+| 20 | [Halcyon Gate](src/songs/20-halcyon-gate.js) | Uplifting trance, B♭ minor to D♭ major | 138 | 6:01 | uplifting, epic, dance |
+| 21 | [Lime & Linen](src/songs/21-lime-and-linen.js) | Bossa nova, D major | 132 | 3:30 | chill, acoustic, global, jazzy |
+| 22 | [Sodium Streetlight](src/songs/22-sodium-streetlight.js) | UK garage 2-step, G minor | 132 | 4:00 | night, bass-heavy, dance, groovy |
+| 23 | [Carbon Lattice](src/songs/23-carbon-lattice.js) | Neurofunk drum & bass, F minor | 172 | 5:01 | dark, bass-heavy, dance |
+| 24 | [Phase Garden](src/songs/24-phase-garden.js) | Minimalist phase music, A Mixolydian | 120 | 4:56 | dreamy, acoustic, hypnotic |
+| 25 | [Saffron Courtyard](src/songs/25-saffron-courtyard.js) | Rumba flamenca, A Phrygian | 112 | 4:00 | uplifting, acoustic, global, groovy |
+| 26 | [Brick & Mortar](src/songs/26-brick-and-mortar.js) | Boom-bap hip-hop, D minor | 90 | 3:33 | chill, jazzy, lo-fi, groovy |
+| 27 | [Mirrorball Motel](src/songs/27-mirrorball-motel.js) | Nu-disco, A minor lifting to C major | 118 | 5:01 | playful, retro, dance, groovy |
+| 28 | [Lighthouse Keeper](src/songs/28-lighthouse-keeper.js) | Post-rock, D major and B minor | 96 | 6:00 | melancholy, epic, cinematic |
+| 29 | [Dust Devil](src/songs/29-dust-devil.js) | Cinematic western, E minor | 84 | 3:31 | epic, acoustic, cinematic |
+| 30 | [Tango for a Broken Clock](src/songs/30-broken-clock-tango.js) | Tango nuevo, D minor | 118 | 3:55 | dark, acoustic, global |
+| 31 | [Ember Drift](src/songs/31-ember-drift.js) | Half-time chillstep, C♯ minor | 140 | 4:54 | chill, melancholy, bass-heavy, half-time |
+| 32 | [Moth Lullaby](src/songs/32-moth-lullaby.js) | Music-box lullaby in 12/8, F major | 56 | 3:08 | dreamy, night, acoustic |
+| 33 | [Tidal Relay](src/songs/33-tidal-relay.js) | Progressive breaks, D minor | 128 | 4:15 | night, uplifting, bass-heavy, dance |
+| 34 | [Apricot Steps](src/songs/34-apricot-steps.js) | Jazz-funk, E♭ major | 102 | 3:45 | playful, jazzy, groovy |
+| 35 | [Red Mesa Wire](src/songs/35-red-mesa-wire.js) | Desert blues, E Dorian | 112 | 4:00 | hypnotic, global, groovy |
+| 36 | [Folded Satellites](src/songs/36-folded-satellites.js) | Melodic IDM, A minor | 96 | 4:00 | dreamy, playful, hypnotic |
+| 37 | [Sunday Windows](src/songs/37-sunday-windows.js) | Gospel soul, A♭ major | 76 | 3:47 | uplifting, chill, jazzy, groovy |
+| 38 | [Afterimage Arcade](src/songs/38-afterimage-arcade.js) | Electro, E minor | 124 | 4:07 | retro, playful, bass-heavy, dance |
+| 39 | [Ink on the Platform](src/songs/39-ink-on-the-platform.js) | Chamber piano, G minor | 72 | 4:00 | melancholy, acoustic, cinematic |
+| 40 | [Saltwater Polaroid](src/songs/40-saltwater-polaroid.js) | Balearic, D major | 110 | 4:04 | chill, uplifting, dance, groovy |
+| 41 | [Five Against the Sky](src/songs/41-five-against-the-sky.js) | Cinematic electronica, C minor | 100 | 4:28 | epic, cinematic, hypnotic |
+| 42 | [The Last Tram](src/songs/42-the-last-tram.js) | Dub techno, F♯ minor | 126 | 4:34 | night, dark, dance, hypnotic |
+| 43 | [Loose Gravel](src/songs/43-loose-gravel.js) | Freeform bass, F minor | 144 | 3:20 | dark, bass-heavy, half-time |
+| 44 | [Kiln Teeth](src/songs/44-kiln-teeth.js) | Warehouse techno, E minor | 138 | 3:42 | dark, bass-heavy, dance, hypnotic |
+| 45 | [Pocket Dial](src/songs/45-pocket-dial.js) | Bassline garage, B♭ minor | 132 | 3:23 | playful, bass-heavy, groovy, dance |
+| 46 | [Brine Pool](src/songs/46-brine-pool.js) | Deep dub techno, G minor | 122 | 3:56 | night, bass-heavy, hypnotic |
+| 47 | [Mercury Switch](src/songs/47-mercury-switch.js) | Acid electro, A minor | 146 | 3:30 | epic, bass-heavy, dance |
+| 48 | [Midnight Bloom](src/songs/48-midnight-bloom.js) | Deep house, F minor | 122 | 4:11 | night, bass-heavy, dance, groovy |
+| 49 | [Still Water](src/songs/49-still-water.js) | Ambient, A♭ major | 68 | 4:42 | chill, dreamy, cinematic |
+| 50 | [Amber](src/songs/50-amber.js) | Neo-soul, E♭ major | 84 | 4:34 | chill, night, jazzy, groovy |
+| 51 | [Chrome Coast](src/songs/51-chrome-coast.js) | Synthwave, D minor | 100 | 4:09 | night, uplifting, retro, dance |
+| 52 | [Aurora](src/songs/52-aurora.js) | Cinematic, B♭ major | 88 | 4:21 | epic, cinematic, uplifting |
