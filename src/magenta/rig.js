@@ -139,7 +139,10 @@ export function createRig(style, samples = {}) {
 
   // A kit of recorded drums, for the styles that have one: they play the
   // kick, snare, hats and toms, and the synthesized drums play the rest
-  const kit = sound.kit ? makeKit(sound.kit, samples[sound.kit.samples], add, drums, room) : null;
+  // A recorded kit plays the drums it has a level for; the synths play the
+  // rest. A recorded snare goes through the synth snare's effects (the gate).
+  const kitOuts = { default: drums, ...(gate ? { snare: snareOut } : {}) };
+  const kit = sound.kit ? makeKit(sound.kit, samples, add, kitOuts, room) : null;
 
   // The hit on a drop's downbeat: a dark wash of noise into the room (in rock, a crash)
   const im = { noise: "pink", decay: 1.4, volume: -22, lowpass: 3800, ...sound.impact };
@@ -210,13 +213,6 @@ export function createRig(style, samples = {}) {
       } else if (voice === "snare") {
         snare.triggerAttackRelease(0.05, time, velocity);
         snareBody?.triggerAttackRelease("E3", 0.05, time, velocity);
-        if (gate && velocity > 0.6) {
-          // Open the gate for a moment, then shut it: the eighties snare
-          gate.gain.cancelAndHoldAtTime(time);
-          gate.gain.setValueAtTime(0.7 * velocity, time);
-          gate.gain.setValueAtTime(0.7 * velocity, time + 0.22);
-          gate.gain.linearRampToValueAtTime(0, time + 0.25);
-        }
       } else if (voice === "rim") rim.triggerAttackRelease("E5", 0.03, time, velocity);
       else if (voice === "closed") closed.triggerAttackRelease(0.02, time, velocity);
       else if (voice === "open") open.triggerAttackRelease(0.08, time, velocity);
@@ -224,6 +220,13 @@ export function createRig(style, samples = {}) {
       else if (voice === "ride" && rideSpec.metal) ride.triggerAttackRelease(320, 0.3, time, velocity);
       else if (voice === "ride") ride.triggerAttackRelease(0.1, time, velocity);
       else if (voice === "impact") impact.triggerAttackRelease(0.5, time, velocity);
+      if (voice === "snare" && gate && velocity > 0.6) {
+        // Open the gate for a moment, then shut it: the eighties snare
+        gate.gain.cancelAndHoldAtTime(time);
+        gate.gain.setValueAtTime(0.7 * velocity, time);
+        gate.gain.setValueAtTime(0.7 * velocity, time + 0.22);
+        gate.gain.linearRampToValueAtTime(0, time + 0.25);
+      }
     },
 
     bass(pitch, duration, time, velocity) {
@@ -486,27 +489,44 @@ function sampledBass(spec, samples, add, out) {
   };
 }
 
-// The kit's drums, each a sampler at its own level (dB), the toms three pitches
-const KIT_FILES = { kick: ["kick"], snare: ["snare"], closed: ["hihat"], tom: ["tom3", "tom2", "tom1"] };
+// The kit's drums, each a sampler at its own level (dB), the toms three pitches.
+// The open hat is the whole hi-hat sample; the closed one is the same sample cut
+// short, for a drum machine's single hi-hat (a kit's `closedLength`, seconds).
+const KIT_FILES = { kick: ["kick"], snare: ["snare"], closed: ["hihat"], open: ["hihat"], tom: ["tom3", "tom2", "tom1"] };
 
-function makeKit(kit, buffers, add, out, room) {
+function makeKit(kit, samples, add, outs, room) {
   const voices = {};
   for (const [voice, files] of Object.entries(KIT_FILES)) {
     if (kit[voice] === undefined) continue;
+    // A drum can come from another set (house's congas, from the bongos)
+    const buffers = samples[kit.from?.[voice] ?? kit.samples];
     const urls = Object.fromEntries(files.map((file, i) => [Tone.Frequency(60 + i, "midi").toNote(), buffers[file]]));
-    voices[voice] = add(new Tone.Sampler({ urls, release: 1, volume: kit[voice] })).connect(out);
+    const short = voice === "closed" ? kit.closedLength : 0;
+    const sampler = add(new Tone.Sampler({ urls, release: short ? 0.02 : 1, volume: kit[voice] }));
+    // Filters, where the kit asks: a high-pass to clear a kick's bleed out of a
+    // hat or snare cut from a loop, a low-pass to soften a bright hat
+    const filters = [
+      kit.highpass?.[voice] && add(new Tone.Filter(kit.highpass[voice], "highpass")),
+      kit.lowpass?.[voice] && add(new Tone.Filter(kit.lowpass[voice], "lowpass")),
+    ].filter(Boolean);
+    sampler.chain(...filters, outs[voice] ?? outs.default);
+    voices[voice] = { sampler, out: filters.at(-1) ?? sampler, short };
   }
-  // A little room on the snare and toms
+  // A little room on the snare and toms (a snare sent through the synth
+  // snare's effects gets that one's room)
   for (const voice of ["snare", "tom"]) {
-    if (!voices[voice]) continue;
+    if (!voices[voice] || outs[voice]) continue;
     const gain = add(new Tone.Gain(kit.room ?? 0.3));
-    voices[voice].connect(gain);
+    voices[voice].out.connect(gain);
     gain.connect(room);
   }
   return {
     plays: (voice) => voice in voices,
     play(voice, time, velocity, pitch = 0) {
-      voices[voice].triggerAttack(Tone.Frequency(60 + (voice === "tom" ? pitch : 0), "midi").toFrequency(), time, velocity);
+      const { sampler, short } = voices[voice];
+      const note = Tone.Frequency(60 + (voice === "tom" ? pitch : 0), "midi").toFrequency();
+      if (short) sampler.triggerAttackRelease(note, short, time, velocity);
+      else sampler.triggerAttack(note, time, velocity);
     },
   };
 }

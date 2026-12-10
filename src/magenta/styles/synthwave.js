@@ -81,6 +81,11 @@ export default {
   sound: {
     room: { size: 0.85, dampening: 2600, level: 0.26 },
     echo: { time: "8n.", feedback: 0.4 },
+    // The LinnDrum, its snare through the gated reverb
+    kit: {
+      samples: "linn-kit", kick: -8.5, snare: -14.5, closed: -27, open: -26, tom: -5, room: 0.6, closedLength: 0.06,
+      lowpass: { closed: 7000, open: 7000 },
+    },
     kick: { note: "C2", pitchDecay: 0.04, octaves: 5, decay: 0.32, volume: -5 },
     snare: { volume: -14, decay: 0.2, body: true, lowpass: 5500, gated: true },
     hats: { closed: -30, open: -32 },

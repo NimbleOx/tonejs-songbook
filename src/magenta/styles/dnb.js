@@ -95,6 +95,12 @@ export default {
   sound: {
     room: { size: 0.82, dampening: 2600, level: 0.24 },
     echo: { time: "4n", feedback: 0.35 },
+    // Drums cut from a breakbeat (the hats and snare high-passed to clear the
+    // kick's bleed); the ride stays synthesized
+    kit: {
+      samples: "break8-kit", kick: -6, snare: -10, closed: -29, open: -25, tom: -12, room: 0.3, closedLength: 0.08,
+      highpass: { closed: 400, open: 400, snare: 120 }, lowpass: { closed: 8000, open: 8000 },
+    },
     kick: { note: "C2", pitchDecay: 0.03, octaves: 6, decay: 0.24, volume: -6 },
     snare: { volume: -14, decay: 0.16, body: true, lowpass: 6000 },
     hats: { closed: -30, open: -33 },

@@ -1,8 +1,9 @@
 // Recorded instruments for the styles that want them, downloaded the first time
-// a song needs them: the Salamander Grand Piano and drum kits Tone.js hosts, and
-// guitar, basses, saxophone and trumpet from Nicholaus Brosowsky's
-// tonejs-instruments (samples CC-BY 3.0). For each instrument, a note every
-// few semitones: a Tone.Sampler bends the nearest one to the note it plays.
+// a song needs them: the Salamander Grand Piano and the drum kits and drum
+// machines Tone.js hosts, and guitar, basses, saxophone and trumpet from
+// Nicholaus Brosowsky's tonejs-instruments (samples CC-BY 3.0). For each
+// instrument, a note every few semitones: a Tone.Sampler bends the nearest one
+// to the note it plays.
 import * as Tone from "tone";
 
 const TONE = "https://tonejs.github.io/audio";
@@ -23,10 +24,21 @@ export const SAMPLE_SETS = {
   upright: { base: `${LIBRARY}/contrabass/`, files: ["Fs1", "As1", "D2", "Fs2", "A2", "Cs3", "E3"], kb: 1660 },
   sax: { base: `${LIBRARY}/saxophone/`, files: ["E3", "G3", "As3", "Cs4", "E4", "G4", "As4", "Cs5", "E5", "G5"], kb: 1410 },
   trumpet: { base: `${LIBRARY}/trumpet/`, files: ["F3", "A3", "C4", "Ds4", "F4", "G4", "As4", "D5", "F5", "A5", "C6"], kb: 1550 },
-  // Drum kits: one hit of each drum
-  "acoustic-kit": { base: `${TONE}/drum-samples/acoustic-kit/`, files: ["kick", "snare", "hihat", "tom1", "tom2", "tom3"], kb: 45 },
-  "break-kit": { base: `${TONE}/drum-samples/breakbeat13/`, files: ["kick", "snare", "hihat", "tom1", "tom2", "tom3"], kb: 45 },
+  // Drum kits: one hit of each drum. Recorded kits, kits cut from breakbeats,
+  // and drum machines (originally from Chromium's Web Audio drum machine demo)
+  "acoustic-kit": drumKit("acoustic-kit", 45),
+  "break-kit": drumKit("breakbeat13", 45),
+  "break8-kit": drumKit("breakbeat8", 35),
+  "techno-kit": drumKit("Techno", 39), // a techno drum machine
+  "r8-kit": drumKit("R8", 21), // the Roland R-8
+  "linn-kit": drumKit("LINN", 28), // the LinnDrum
+  "kpr77-kit": drumKit("KPR77", 23), // the Korg KPR-77
+  bongos: { base: `${TONE}/drum-samples/Bongos/`, files: ["tom1", "tom2", "tom3"], kb: 20 },
 };
+
+function drumKit(folder, kb) {
+  return { base: `${TONE}/drum-samples/${folder}/`, files: ["kick", "snare", "hihat", "tom1", "tom2", "tom3"], kb };
+}
 
 const loading = new Map();
 const loaded = new Set();
@@ -53,7 +65,8 @@ export function loadSamples(name) {
 /** The sample sets a style plays */
 export function samplesFor(style) {
   const { kit, bass, hook, chords } = style.sound;
-  return [...new Set([kit?.samples, bass.samples, hook.samples, chords.samples].filter(Boolean))];
+  const drums = [kit?.samples, ...Object.values(kit?.from ?? {})];
+  return [...new Set([...drums, bass.samples, hook.samples, chords.samples].filter(Boolean))];
 }
 
 /** All of a style's samples, as { piano: {…}, guitar: {…} }, for createRig() */

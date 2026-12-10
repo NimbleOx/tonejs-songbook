@@ -182,11 +182,11 @@ Press N for a new song, S for the next style.
 
 | Style | Tempo | Form | What makes it |
 | --- | --- | --- | --- |
-| Techno | 124-132 | club | Four on the floor, a rolling off-beat bass, a short saw hook through an echo, dark pads at the peak |
-| House | 118-124 | club | A swung four on the floor, rootless ninth-chord stabs in a rhythm of their own, a round bass that follows the chords, a piano hook |
-| Drum & Bass | 170-176 | club | Magenta's breakbeat over a two-step kick and snare, a reese bass (detuned saws over a sine sub), FM bells, wide pads |
-| Lo-fi Hip-hop | 78-90 | song | A swung boom-bap, piano ninth chords changing every bar, a soft plucked bass that follows them, a vibraphone melody, a little tape darkness |
-| Synthwave | 100-118 | song | Kicks on 1 and 3, a gated-reverb snare, straight eighth hats, an eighth-note bass pulse in the choruses, chorused pads, a vibrato saw lead, big tom fills |
+| Techno | 124-132 | club | Four on the floor on a techno drum machine, a rolling off-beat bass, a short saw hook through an echo, dark pads at the peak |
+| House | 118-124 | club | A swung four on the floor on a Roland R-8 with congas, rootless ninth-chord stabs in a rhythm of their own, a round bass that follows the chords, a piano hook |
+| Drum & Bass | 170-176 | club | Magenta's breakbeat over a two-step kick and snare, on drums cut from a breakbeat, a reese bass (detuned saws over a sine sub), FM bells, wide pads |
+| Lo-fi Hip-hop | 78-90 | song | A swung boom-bap on a Korg KPR-77, piano ninth chords changing every bar, a soft plucked bass that follows them, a vibraphone melody, a little tape darkness |
+| Synthwave | 100-118 | song | A LinnDrum with kicks on 1 and 3, a gated-reverb snare, straight eighth hats, an eighth-note bass pulse in the choruses, chorused pads, a vibrato saw lead, big tom fills |
 | Hip-hop | 86-96 | song | A hard boom-bap on a recorded kit cut from a breakbeat, trumpet stabs, a dark piano melody, an electric bass following the chords, three verses |
 | Rock | 112-136 | song | A recorded kit with the kick on 1 and 3, overdriven power chords double-tracked left and right, a lead guitar on the melody, bass eighths in the choruses, a guitar solo |
 | Jazz | 118-140 | song | Swung eighths, a walking upright bass the rules write, rootless piano voicings comped in swing rhythms, a saxophone on the melody, a ride cymbal keeping time; head, solo, head |
@@ -218,14 +218,24 @@ and says how a drummer would play each one: how early or late (on average within
 song keeps the same feel every time. It adds no swing of its own: the swung styles keep
 Tone's.
 
-The electronic styles play on synths, like the songs. The others play recorded instruments
-(`src/magenta/samples.js`), downloaded the first time a song needs them, 1-5 MB a style:
+The electronic styles' basses, hooks and pads are synths, like the songs'. The drums, and the
+other styles' instruments, are recorded (`src/magenta/samples.js`), downloaded the first time a
+song needs them, from about 30 KB (a drum machine) to 4 MB a style:
 
 - **Piano** (house, lo-fi, hip-hop, jazz): the Salamander Grand Piano by Alexander Holm
   (CC BY 3.0), as Tone.js hosts it, a note every minor third.
-- **Drum kits** (hip-hop, rock, jazz): Tone.js's `acoustic-kit` and `breakbeat13` kits, one
-  hit of each drum: kick, snare, hi-hat and three toms. The cymbals and open hats are still
-  synthesized (jazz's ride is a metallic FM synth).
+- **Drum kits** (every style): one hit of each drum (kick, snare, hi-hat and three toms) from
+  the kits Tone.js hosts, taken from Chris Wilson's
+  [web-audio-samples](https://github.com/cwilso/web-audio-samples) (his MIT-licensed
+  [MIDIDrums](https://github.com/cwilso/MIDIDrums) has the same kits): `acoustic-kit` for rock
+  and jazz; `breakbeat13` for hip-hop and `breakbeat8` for drum & bass, cut from breakbeats;
+  and drum machines: `Techno` for techno, the Roland R-8 for house (with congas from
+  `Bongos`), the LinnDrum for synthwave (its snare through the gated reverb), the Korg KPR-77
+  for lo-fi. A kit plays the drums its style gives a level (`kit` in a style); their levels
+  were matched, hit by hit, to the synth drums they replaced. A drum machine's one hi-hat
+  plays whole as the open hat and cut short as the closed one. Hats and snares cut from a
+  loop are high-passed to clear the kick's bleed, and bright hats low-passed. Claps, rims,
+  rides and house's shaker are still synthesized (jazz's ride is a metallic FM synth).
 - **Electric guitar, electric bass, upright bass, saxophone, trumpet**: Nicholaus Brosowsky's
   [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) (samples CC BY 3.0),
   a note every three or four semitones. Rock's guitars go through an overdrive and a

@@ -229,8 +229,9 @@ async function freshRig() {
   const { style } = song;
   const downloading = !samplesLoaded(style);
   if (downloading) {
-    const mb = (samplesSize(style) / 1000).toFixed(1);
-    setStatus(`Downloading the ${style.name.toLowerCase()} instruments (about ${mb} MB, only the first time)…`);
+    const kb = samplesSize(style);
+    const size = kb < 1000 ? `${kb} KB` : `${(kb / 1000).toFixed(1)} MB`;
+    setStatus(`Downloading the ${style.name.toLowerCase()} instruments (about ${size}, only the first time)…`);
   }
   const samples = await loadStyleSamples(style);
   if (downloading) setStatus("");
